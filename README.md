@@ -21,6 +21,11 @@
 
 ## 1. 준비와 설치
 
+> [!WARNING]
+> **Google Play Protect가 APK 설치를 차단할 수 있습니다.** DroidPort는 원격 터치와 시스템 버튼 조작에 Android 접근성 서비스를 사용합니다. 일부 지역에서는 GitHub처럼 웹에서 직접 내려받은 APK에 이 서비스가 포함되어 있으면 설치가 차단될 수 있습니다. 차단되면 설치를 중단하고 Play Protect를 켜 둔 상태로 [Google의 경고 문구별 안내](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=ko)를 확인하세요.
+>
+> **설치 후 접근성 설정에서 ‘제한된 설정’이 표시되는 경우**에는 Android가 민감한 권한의 활성화를 제한한 것입니다. 화면과 소리만 공유하려면 접근성 권한을 허용할 필요가 없습니다. **원격 제어**를 끈 채로 공유하세요. [Android의 제한된 설정 안내](https://support.google.com/android/answer/12623953?hl=ko)
+
 | 역할 | 준비물 |
 | --- | --- |
 | 화면을 공유할 Android | Android 10(API 29) 이상, `arm64-v8a`, IPv4 연결, DroidPort APK |
@@ -115,7 +120,7 @@ Galaxy의 네트워크 점검 주기는 인증된 세션 5초, 공유 승인 후
 | 인증 후 영상이 안 나옴 | UDP 8444 접근을 확인합니다. Wi-Fi와 모바일 데이터 사이를 전환했다면 노드를 다시 연결하고 최신 주소로 접속합니다. |
 | 상태 표시줄만 보이고 화면이 검음 | Galaxy에서 홈 화면이나 일반 앱으로 이동합니다. DroidPort 설정, 금융 앱, DRM 콘텐츠 등 보호 화면은 캡처되지 않을 수 있습니다. |
 | 소리가 안 남 | 공유 시작 전 내부 소리와 권한을 켰는지, 브라우저에서 소리 켜기를 눌렀는지 확인합니다. [재생 앱의 캡처 정책](https://developer.android.com/media/platform/av-capture)에 따라 소리가 제외될 수 있습니다. |
-| 화면은 보이나 조작이 안 됨 | Android에서 DroidPort 접근성 서비스를 허용하고 원격 제어를 켠 뒤 공유를 다시 시작합니다. |
+| 화면은 보이나 조작이 안 됨 | 원격 조작이 필요한 경우에만 DroidPort 접근성 서비스와 원격 제어가 켜져 있는지 확인하세요. ‘제한된 설정’이 표시되면 [설치 주의사항](#1-준비와-설치)을 확인하세요. |
 | 잠그면 공유가 종료됨 | 잠금을 풀고 화면 공유를 다시 승인합니다. 전원 버튼은 전원 메뉴를 열며, 잠금 해제나 화면 깨우기는 지원하지 않습니다. |
 
 [이슈를 작성](https://github.com/dog-central/DroidPort/issues)할 때는 Android 모델·버전, 브라우저 버전, 실패한 단계와 오류 문구를 포함해 주세요. 로그인 링크, QR 코드, 인증 정보, 실제 Tailnet 주소와 개인 화면은 가려 주세요.
