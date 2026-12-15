@@ -109,6 +109,8 @@ func certificate(ip string) (tls.Certificate, string, error) {
 
 func main() {
 	log.SetOutput(io.Discard)
+	var https nodeTLS
+	https.register()
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	var init command
@@ -222,7 +224,19 @@ func main() {
 				hasCertDomain := len(st.CertDomains) > 0
 				if hasCertDomain && magicDNS {
 					host = st.CertDomains[0]
-					ln, err = node.ListenTLS("tcp", ":8443")
+					status("tls", "HTTPS 인증서 발급 및 검증 중…")
+					cfg := https.config(host)
+					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+					err = checkTLS(ctx, cfg, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+					cancel()
+					if err != nil {
+						status("error", "HTTPS 준비 실패 · "+err.Error())
+						return
+					}
+					ln, err = node.Listen("tcp", ":8443")
+					if err == nil {
+						ln = tls.NewListener(ln, cfg)
+					}
 				} else {
 					var cert tls.Certificate
 					cert, fingerprint, err = certificate(host)

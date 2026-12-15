@@ -2,9 +2,9 @@
 
 **같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** Android에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. PC, 루팅, USB 디버깅, Shizuku가 필요하지 않습니다.
 
-[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.2/DroidPort-v0.1.0-alpha.2-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.2) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
+[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.3/DroidPort-v0.1.0-alpha.3-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.3) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
 
-> **v0.1.0-alpha.2 · 테스트용 프리릴리스**
+> **v0.1.0-alpha.3 · 테스트용 프리릴리스**
 >
 > Android 10 이상, 64비트 ARM 기기용입니다. 상시 접속을 켜도 화면 공유를 새로 시작할 때는 Android에서 직접 승인해야 합니다. 장시간 무인 운용이나 민감한 정보가 표시되는 기기에는 권장하지 않습니다.
 
@@ -32,7 +32,7 @@
 | 접속할 iPhone | [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)과 Safari |
 | 접속할 PC | [Tailscale](https://tailscale.com/download)과 WebRTC·H.264 지원 브라우저 |
 
-1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.2)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.2-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
+1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.3)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.3-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
 2. 파일의 SHA-256을 릴리스의 `SHA256SUMS`와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
 3. Android에서 APK를 열어 설치합니다. 설치 출처 권한이 필요한 경우 파일을 연 앱에만 허용하고 설치가 끝나면 다시 끕니다. 조직의 관리 정책으로 설치가 차단되면 관리자에게 문의하세요.
 4. iPhone 또는 PC에서 Tailscale에 로그인하고 연결을 켭니다. 공유할 Android에는 DroidPort에 내장된 Tailscale 노드가 사용됩니다.
@@ -90,8 +90,8 @@ DroidPort는 Tailnet 내부에서만 접속을 받습니다. 공유기 포트 �
 
 Tailnet의 접근 정책에서 신뢰하는 접속 기기만 위 두 포트에 접근하도록 제한하세요. 공용 인터넷에 포트를 열 필요가 없습니다.
 
-- **권장 설정**은 [Tailscale의 MagicDNS와 HTTPS 인증서](https://tailscale.com/docs/how-to/set-up-https-certificates)를 사용하는 것입니다. 관리 콘솔에서 설정을 변경한 뒤에는 노드를 다시 시작하세요. 앱에 **MagicDNS 켜짐 · HTTPS 인증서용 도메인 있음**이 표시되면 `https://droidport.…ts.net:8443` 형태의 주소를 표시합니다. 인증서를 발급하면 해당 DNS 이름이 인증서 투명성 로그에 공개될 수 있습니다.
-- 인증서 기능을 사용할 수 없으면 노드를 시작할 때 개발용 자체 서명 인증서를 생성합니다. 이 경우 IP 주소로 연결하며 브라우저에서 경고가 발생할 수 있습니다. 앱과 브라우저의 인증서 SHA-256 지문을 대조할 수 없다면 비밀번호를 입력하지 마세요. 노드를 재시작하면 지문이 변경될 수 있습니다.
+- **권장 설정**은 [Tailscale의 MagicDNS와 HTTPS 인증서](https://tailscale.com/docs/how-to/set-up-https-certificates)를 사용하는 것입니다. 관리 콘솔에서 설정을 변경한 뒤에는 노드를 다시 시작하세요. 첫 연결에서는 인증서 발급에 시간이 걸릴 수 있습니다. **MagicDNS 켜짐 · HTTPS 인증서 검증 완료**가 표시되면 `https://droidport.…ts.net:8443` 형태의 전체 주소로 접속하세요. 인증서를 발급하면 해당 DNS 이름이 인증서 투명성 로그에 공개될 수 있습니다.
+- MagicDNS가 꺼져 있거나 인증서용 도메인이 없으면 노드를 시작할 때 개발용 자체 서명 인증서를 생성합니다. 이 경우 IP 주소로 연결하며 브라우저에서 경고가 발생할 수 있습니다. 앱과 브라우저의 인증서 SHA-256 지문을 대조할 수 없다면 비밀번호를 입력하지 마세요. 노드를 재시작하면 지문이 변경될 수 있습니다.
 
 ## 5. 대기 시간과 백그라운드 동작
 
@@ -122,6 +122,7 @@ Galaxy의 네트워크 점검 주기는 인증된 세션 5초, 공유 승인 후
 | --- | --- |
 | Tailnet 주소가 안 나옴 | Android의 IPv4 연결, Tailscale 로그인과 노드 승인 여부를 확인합니다. IPv6 전용 환경은 지원하지 않습니다. |
 | 대기 페이지만 보임 | Android에서 화면 공유를 승인합니다. 상시 접속만 켜면 대기 페이지가 정상입니다. |
+| QR을 연 뒤 보안 연결 오류 | Android 앱을 v0.1.0-alpha.3 이상으로 업데이트하고 인증서 검증이 끝나면 새 QR을 스캔하세요. 오류가 계속되면 [HTTPS 설정](#https)을 확인하세요. 인증서 경고가 표시되면 비밀번호를 입력하지 마세요. |
 | 흰 화면 또는 시간 초과 | 접속 기기의 Tailscale 연결과 TCP 8443 허용 여부를 확인합니다. 앱이 표시한 최신 주소로 다시 접속하세요. |
 | 로그인 실패 | 비밀번호와 기존 세션을 확인합니다. 5회 실패했다면 30초 후 다시 시도합니다. |
 | 인증 후 영상이 안 나옴 | UDP 8444 접근을 확인합니다. Wi-Fi와 모바일 데이터 사이를 전환했다면 노드를 다시 연결하고 최신 주소로 접속합니다. |
@@ -155,7 +156,7 @@ Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE �
 APK와 `SHA256SUMS`를 같은 폴더에 받은 뒤 아래 명령으로 확인합니다. Windows에서는 출력된 해시와 `SHA256SUMS`의 값을 대조합니다.
 
 ```powershell
-Get-FileHash .\DroidPort-v0.1.0-alpha.2-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.1.0-alpha.3-arm64-v8a.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
 ```
 

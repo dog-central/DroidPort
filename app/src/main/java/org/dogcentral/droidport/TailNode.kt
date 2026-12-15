@@ -22,6 +22,8 @@ object TailNode {
     @Volatile private var portal: Portal? = null
     @Volatile var lastHealthy = 0L
         private set
+    @Volatile var tlsDeadline = 0L
+        private set
     private var standby = false
     private var restartRequested = false
     @Volatile private var cancelled = false
@@ -73,6 +75,10 @@ object TailNode {
                     for (line in lines) {
                         val msg = JSONObject(line)
                         when (msg.getString("event")) {
+                            "tls" -> {
+                                tlsDeadline = android.os.SystemClock.elapsedRealtime() + 95_000L
+                                main.post { label.value = "HTTPS 인증서 발급 및 검증 중…" }
+                            }
                             "healthy" -> lastHealthy = android.os.SystemClock.elapsedRealtime()
                             "login" -> {
                                 val url = Uri.parse(msg.getString("value"))
@@ -83,6 +89,7 @@ object TailNode {
                                 }
                             }
                             "ready" -> main.post {
+                                tlsDeadline = 0L
                                 if (cancelled) return@post
                                 host = msg.getString("host")
                                 val dns = when {
@@ -91,7 +98,9 @@ object TailNode {
                                     else -> "꺼짐"
                                 }
                                 val cert = if (msg.optBoolean("hasCertDomain")) "있음" else "없음"
-                                dnsStatus = "노드 시작 시 MagicDNS $dns · HTTPS 인증서용 도메인 $cert"
+                                dnsStatus = if (msg.getString("fingerprint").isEmpty())
+                                    "MagicDNS $dns · HTTPS 인증서 검증 완료"
+                                else "노드 시작 시 MagicDNS $dns · HTTPS 인증서용 도메인 $cert"
                                 fingerprint = msg.getString("fingerprint")
                                 login.value = null
                                 ip.value = msg.getString("ip")
@@ -127,6 +136,7 @@ object TailNode {
                 process?.destroy()
                 process = null
                 main.post {
+                    tlsDeadline = 0L
                     ip.value = null
                     login.value = null
                     busy.value = false

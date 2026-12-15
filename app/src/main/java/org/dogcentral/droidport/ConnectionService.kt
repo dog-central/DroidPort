@@ -124,7 +124,7 @@ object Supervisor {
         val now = SystemClock.elapsedRealtime()
         val connected = TailNode.ip.value != null
         val healthy = connected && local == TailNode.localIp && now - TailNode.lastHealthy < 15_000
-        if (TailNode.login.value == null && policy.check(healthy, now)) {
+        if (now >= TailNode.tlsDeadline && TailNode.login.value == null && policy.check(healthy, now)) {
             if (local != null) {
                 if (connected || TailNode.busy.value) TailNode.restart(context)
                 else TailNode.connect(context)
