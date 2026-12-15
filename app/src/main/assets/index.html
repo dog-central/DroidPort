@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#091219">
+<title>DroidPort</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <form id="connect">
+    <div class="mark" aria-hidden="true">↗</div>
+    <h1>DroidPort</h1>
+    <p>Tailnet으로 연결된 Android 화면을 엽니다.</p>
+    <input id="password" aria-label="공유 비밀번호" type="password" autocomplete="current-password" placeholder="공유 비밀번호" maxlength="128">
+    <button id="join" disabled>연결하기</button>
+    <output id="message" role="status">연결 확인 중…</output>
+  </form>
+  <section id="viewer" hidden>
+    <video id="screen" autoplay muted playsinline disablepictureinpicture></video>
+    <div id="toolbar">
+      <button data-key="power" aria-label="전원 메뉴">⏻</button>
+      <button data-key="up" aria-label="볼륨 높이기">＋</button>
+      <button data-key="down" aria-label="볼륨 낮추기">−</button>
+      <hr>
+      <button data-key="back" aria-label="뒤로">‹</button>
+      <button data-key="home" aria-label="홈">○</button>
+      <button data-key="recent" aria-label="최근 앱">▢</button>
+    </div>
+    <nav>
+      <button id="toggle">버튼 숨기기</button>
+      <button id="sound">소리 켜기</button>
+      <button id="exit">종료</button>
+    </nav>
+    <output id="notice" role="status"></output>
+  </section>
+</main>
+<script src="/client.js"></script>
+</html>
