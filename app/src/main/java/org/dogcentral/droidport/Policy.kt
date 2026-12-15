@@ -4,6 +4,14 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
+// QR codes and the clipboard must contain the connection URL only.
+fun isShareLink(url: String): Boolean = runCatching {
+    val uri = java.net.URI(url)
+    uri.scheme == "https" && uri.host != null && uri.port == 8443 &&
+        uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+        (uri.rawPath.isEmpty() || uri.rawPath == "/")
+}.getOrDefault(false)
+
 fun tailAddress(ip: String): Boolean {
     val parts = ip.split('.')
     return parts.size == 4 && parts[0] == "100" && parts[1].toIntOrNull() in 64..127 &&

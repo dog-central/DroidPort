@@ -11,13 +11,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import java.net.URI
 
 fun shareCode(url: String): Bitmap {
-    val uri = URI(url)
-    require(uri.scheme == "https" && uri.host != null && uri.port == 8443 &&
-        uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
-        (uri.rawPath.isEmpty() || uri.rawPath == "/"))
+    require(isShareLink(url))
     val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 512, 512)
     val pixels = IntArray(matrix.width * matrix.height) { i ->
         if (matrix[i % matrix.width, i / matrix.width]) Color.BLACK else Color.WHITE

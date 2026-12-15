@@ -2,9 +2,9 @@
 
 **같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** Android에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. PC, 루팅, USB 디버깅, Shizuku가 필요하지 않습니다.
 
-[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.3/DroidPort-v0.1.0-alpha.3-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.3) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
+[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.4/DroidPort-v0.1.0-alpha.4-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.4) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
 
-> **v0.1.0-alpha.3 · 테스트용 프리릴리스**
+> **v0.1.0-alpha.4 · 테스트용 프리릴리스**
 >
 > Android 10 이상, 64비트 ARM 기기용입니다. 상시 접속을 켜도 화면 공유를 새로 시작할 때는 Android에서 직접 승인해야 합니다. 장시간 무인 운용이나 민감한 정보가 표시되는 기기에는 권장하지 않습니다.
 
@@ -32,7 +32,7 @@
 | 접속할 iPhone | [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)과 Safari |
 | 접속할 PC | [Tailscale](https://tailscale.com/download)과 WebRTC·H.264 지원 브라우저 |
 
-1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.3)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.3-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
+1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.4)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.4-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
 2. 파일의 SHA-256을 릴리스의 `SHA256SUMS`와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
 3. Android에서 APK를 열어 설치합니다. 설치 출처 권한이 필요한 경우 파일을 연 앱에만 허용하고 설치가 끝나면 다시 끕니다. 조직의 관리 정책으로 설치가 차단되면 관리자에게 문의하세요.
 4. iPhone 또는 PC에서 Tailscale에 로그인하고 연결을 켭니다. 공유할 Android에는 DroidPort에 내장된 Tailscale 노드가 사용됩니다.
@@ -48,6 +48,7 @@
 3. **비밀번호 보호**를 켜 둔 상태로 이번 공유에 사용할 10자 이상의 고유한 비밀번호를 입력합니다. 다른 계정의 비밀번호를 재사용하지 마세요.
 4. 처음에는 화면만 보며 연결을 확인하는 것을 권장합니다. 소리나 조작이 필요하면 공유 전에 **기기 내부 소리** 또는 **원격 제어**를 켜고 필요한 권한을 승인합니다.
 5. **화면 공유 시작**을 누릅니다. Android가 캡처 범위를 묻는 경우 원격 제어에는 전체 화면을 선택하세요. 화면에 표시된 HTTPS 주소와 QR 코드를 확인합니다.
+6. 주소를 다른 기기로 보내려면 QR 코드 아래의 **링크 복사**를 누릅니다. 상시 접속 중에는 공유를 시작하기 전에도 대기 주소 아래에서 복사할 수 있습니다. **링크 복사됨**이 표시되면 클립보드에 접속 주소가 저장된 것입니다. 비밀번호와 세션 토큰은 포함되지 않습니다.
 
 ### iPhone 또는 PC에서
 
@@ -156,7 +157,7 @@ Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE �
 APK와 `SHA256SUMS`를 같은 폴더에 받은 뒤 아래 명령으로 확인합니다. Windows에서는 출력된 해시와 `SHA256SUMS`의 값을 대조합니다.
 
 ```powershell
-Get-FileHash .\DroidPort-v0.1.0-alpha.3-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.1.0-alpha.4-arm64-v8a.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
 ```
 

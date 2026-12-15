@@ -1,6 +1,8 @@
 package org.dogcentral.droidport
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -20,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,22 +127,24 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(if (ip != null) "●  Tailnet  ·  $ip" else TailNode.label.value, color = mint)
                             if (ip != null) Text(TailNode.dnsStatus, fontSize = 13.sp)
+                            val link = ip?.let { "https://${TailNode.host}:8443" }?.takeIf(::isShareLink)
                             if (!running) {
                                 val login = TailNode.login.value
                                 if (login != null) Button({
                                     startActivity(Intent(Intent.ACTION_VIEW, login))
                                 }) { Text("Tailscale 로그인") }
                                 if (standby) {
-                                    Text(if (ip == null) "상시 접속 · 연결 준비 중" else "상시 접속 · https://${TailNode.host}:8443")
+                                    Text(if (link == null) "상시 접속 · 연결 준비 중" else "상시 접속 · $link")
+                                    if (link != null) CopyLink(link)
                                 } else if (TailNode.busy.value || ip != null) {
                                     TextButton({ TailNode.disconnect() }) { Text(if (ip != null) "연결 끊기" else "연결 취소") }
                                 } else Button({ TailNode.connect(this@MainActivity) }) { Text("Tailnet 연결") }
                             }
                             Text(ShareService.status.value.ifEmpty { "같은 Tailnet의 기기에서 접속하세요." }, fontSize = 17.sp)
                             if (running) {
-                                val url = ShareService.status.value
-                                if (url.startsWith("https://")) {
-                                    ShareQr(url, Modifier.align(Alignment.CenterHorizontally))
+                                if (link != null && ShareService.status.value == link) {
+                                    ShareQr(link, Modifier.align(Alignment.CenterHorizontally))
+                                    CopyLink(link)
                                 }
                                 if (ShareService.fingerprint.value.isNotEmpty()) Text("인증서 SHA-256\n" + ShareService.fingerprint.value, fontSize = 12.sp)
                                 Text(ShareService.stage.value, color = mint)
@@ -209,6 +214,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+@Composable private fun CopyLink(link: String) {
+    val context = LocalContext.current
+    var result by remember(link) { mutableStateOf("") }
+    LaunchedEffect(result) {
+        if (result.isNotEmpty()) {
+            delay(2000)
+            result = ""
+        }
+    }
+    OutlinedButton(onClick = {
+        result = runCatching {
+            val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+            clipboard.setPrimaryClip(ClipData.newPlainText("DroidPort", link))
+            "링크 복사됨"
+        }.getOrDefault("복사 실패 · 다시 시도")
+    }, modifier = Modifier.fillMaxWidth()) {
+        Text(result.ifEmpty { "링크 복사" })
     }
 }
 

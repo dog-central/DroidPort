@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PolicyTest {
+    @Test fun clipboardAndQrAcceptOnlyConnectionUrls() {
+        val url = "https://droidport.example.ts.net:8443"
+        assertTrue(isShareLink(url))
+        assertTrue(isShareLink("https://100.64.1.2:8443/"))
+        for (invalid in listOf("$url/?token=test", "$url#secret", "$url/login",
+            "https://user:pw@example.org:8443", "http://example.org:8443", "연결 준비 중"))
+            assertFalse(isShareLink(invalid))
+    }
     @Test fun peerReflexiveAddressBehindTailnetRelay() {
         val mapped = "candidate:3 1 udp 1845501695 100.64.1.2 8444 typ prflx raddr 192.168.1.8 rport 51200"
         val socket = "candidate:1 1 udp 2122260223 192.168.1.8 41000 typ host"
