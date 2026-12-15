@@ -44,8 +44,8 @@ class ConnectionTest {
         val factory = PeerConnectionFactory.builder()
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext)).createPeerConnectionFactory()
         val stopped = AtomicBoolean()
-        val received = CompletableFuture<String>()
-        val server = Stream(ctx, Intent(), true, { stopped.set(true) }) { received.complete(it) }
+        val received = LinkedBlockingQueue<String>()
+        val server = Stream(ctx, Intent(), true, { stopped.set(true) }) { received.offer(it) }
         val config = PeerConnection.RTCConfiguration(emptyList()).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
@@ -53,98 +53,104 @@ class ConnectionTest {
         }
         val observer = java.lang.reflect.Proxy.newProxyInstance(PeerConnection.Observer::class.java.classLoader,
             arrayOf(PeerConnection.Observer::class.java)) { _, _, _ -> null } as PeerConnection.Observer
-        val client = checkNotNull(factory.createPeerConnection(config, observer))
-        client.setAudioPlayout(false)
-        val incoming = client.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
-            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
-        incoming.setCodecPreferences(factory.getRtpReceiverCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO)
-            .codecs.filter { it.name.equals("H264", true) })
-        client.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
-            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
-        val dc = client.createDataChannel("controls", DataChannel.Init())
-        val socket = DatagramSocket(0, addr)
         try {
-            val create = Sdp()
-            client.createOffer(create, MediaConstraints())
-            val offer = checkNotNull(create.await())
-            val local = Sdp()
-            client.setLocalDescription(local, offer)
-            local.await()
-            val response = server.answer(offer.description, ip)
-            val (sdp, target) = bridgeSdp(response, ip, "100.64.1.2")
-            val destination = InetSocketAddress(addr, target.substringAfterLast(':').toInt())
-            assertTrue(server.registerRelay(socket.localPort))
-            thread(isDaemon = true) {
-                var source: SocketAddress? = null
-                val bytes = ByteArray(65535)
-                while (!socket.isClosed) {
-                    val packet = DatagramPacket(bytes, bytes.size)
-                    try {
-                        socket.receive(packet)
-                        val to = if (packet.socketAddress == destination) source ?: continue else {
-                            source = packet.socketAddress
-                            destination
+            repeat(2) { round ->
+                if (round > 0) server.resetPeer()
+                val client = checkNotNull(factory.createPeerConnection(config, observer))
+                client.setAudioPlayout(false)
+                val incoming = client.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+                    RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
+                incoming.setCodecPreferences(factory.getRtpReceiverCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO)
+                    .codecs.filter { it.name.equals("H264", true) })
+                client.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
+                    RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
+                val dc = client.createDataChannel("controls", DataChannel.Init())
+                val socket = DatagramSocket(0, addr)
+                try {
+                    val create = Sdp()
+                    client.createOffer(create, MediaConstraints())
+                    val offer = checkNotNull(create.await())
+                    val local = Sdp()
+                    client.setLocalDescription(local, offer)
+                    local.await()
+                    val response = server.answer(offer.description, ip)
+                    val (sdp, target) = bridgeSdp(response, ip, "100.64.1.2")
+                    val destination = InetSocketAddress(addr, target.substringAfterLast(':').toInt())
+                    assertTrue(server.registerRelay(socket.localPort))
+                    thread(isDaemon = true) {
+                        var source: SocketAddress? = null
+                        val bytes = ByteArray(65535)
+                        while (!socket.isClosed) {
+                            val packet = DatagramPacket(bytes, bytes.size)
+                            try {
+                                socket.receive(packet)
+                                val to = if (packet.socketAddress == destination) source ?: continue else {
+                                    source = packet.socketAddress
+                                    destination
+                                }
+                                packet.socketAddress = to
+                                socket.send(packet)
+                            } catch (_: SocketException) { break }
                         }
-                        packet.socketAddress = to
-                        socket.send(packet)
-                    } catch (_: SocketException) { break }
+                    }
+                    val remote = Sdp()
+                    val answer = sdp.replace("100.64.1.2 8444", "$ip ${socket.localPort}").replace("100.64.1.2", ip)
+                    client.setRemoteDescription(remote, SessionDescription(SessionDescription.Type.ANSWER, answer))
+                    remote.await()
+                    for (i in 0..100) {
+                        if (stopped.get() || dc.state() == DataChannel.State.OPEN) break
+                        Thread.sleep(100)
+                    }
+                    assertFalse("Unexpected stop during ICE", stopped.get())
+                    assertEquals(DataChannel.State.OPEN, dc.state())
+                    dc.send(DataChannel.Buffer(ByteBuffer.wrap("ping".toByteArray()), false))
+                    assertEquals("ping", received.poll(5, TimeUnit.SECONDS))
+                    // Exercise the external audio callback in silence and send synthetic
+                    // changing luminance through the hardware H.264 encoder and decoder.
+                    val source = Stream::class.java.getDeclaredField("videoSource").apply { isAccessible = true }
+                        .get(server) as VideoSource
+                    val observer = source.capturerObserver
+                    val decoded = java.util.concurrent.atomic.AtomicInteger()
+                    val track = incoming.receiver.track() as VideoTrack
+                    val sink = VideoSink { frame ->
+                        val yuv = frame.buffer.toI420() ?: return@VideoSink
+                        if ((yuv.dataY.get(0).toInt() and 255) > 60) decoded.incrementAndGet()
+                        yuv.release()
+                    }
+                    track.addSink(sink)
+                    observer.onCapturerStarted(true)
+                    try {
+                        repeat(130) { i ->
+                            val buffer = JavaI420Buffer.allocate(320, 480)
+                            buffer.dataY.put(ByteArray(320 * 480) { (90 + i % 90).toByte() })
+                            val chroma = ByteArray(160 * 240) { 128.toByte() }
+                            buffer.dataU.put(chroma)
+                            buffer.dataV.put(chroma)
+                            val frame = VideoFrame(buffer, 0, System.nanoTime())
+                            observer.onFrameCaptured(frame)
+                            frame.release()
+                            Thread.sleep(100)
+                        }
+                        assertTrue("No visible H.264 frames: ${decoded.get()}", decoded.get() > 20)
+                        val stats = CompletableFuture<RTCStatsReport>()
+                        client.getStats { stats.complete(it) }
+                        val audioPackets = stats.get(5, TimeUnit.SECONDS).statsMap.values
+                            .first { it.type == "inbound-rtp" && it.members["kind"] == "audio" }
+                            .members["packetsReceived"] as Number
+                        assertTrue("Unexpected Opus packet count: $audioPackets", audioPackets.toLong() in 1..1500)
+                    } finally {
+                        observer.onCapturerStopped()
+                        track.removeSink(sink)
+                    }
+                    assertFalse(stopped.get())
+                } finally {
+                    socket.close()
+                    dc.dispose()
+                    client.dispose()
                 }
             }
-            val remote = Sdp()
-            val answer = sdp.replace("100.64.1.2 8444", "$ip ${socket.localPort}").replace("100.64.1.2", ip)
-            client.setRemoteDescription(remote, SessionDescription(SessionDescription.Type.ANSWER, answer))
-            remote.await()
-            for (i in 0..100) {
-                if (stopped.get() || dc.state() == DataChannel.State.OPEN) break
-                Thread.sleep(100)
-            }
-            assertFalse("Unexpected stop during ICE", stopped.get())
-            assertEquals(DataChannel.State.OPEN, dc.state())
-            dc.send(DataChannel.Buffer(ByteBuffer.wrap("ping".toByteArray()), false))
-            assertEquals("ping", received.get(5, TimeUnit.SECONDS))
-            // Exercise the external audio callback in silence and send synthetic
-            // changing luminance through the hardware H.264 encoder and decoder.
-            val source = Stream::class.java.getDeclaredField("videoSource").apply { isAccessible = true }
-                .get(server) as VideoSource
-            val observer = source.capturerObserver
-            val decoded = java.util.concurrent.atomic.AtomicInteger()
-            val track = incoming.receiver.track() as VideoTrack
-            val sink = VideoSink { frame ->
-                val yuv = frame.buffer.toI420() ?: return@VideoSink
-                if ((yuv.dataY.get(0).toInt() and 255) > 60) decoded.incrementAndGet()
-                yuv.release()
-            }
-            track.addSink(sink)
-            observer.onCapturerStarted(true)
-            try {
-                repeat(130) { i ->
-                    val buffer = JavaI420Buffer.allocate(320, 480)
-                    buffer.dataY.put(ByteArray(320 * 480) { (90 + i % 90).toByte() })
-                    val chroma = ByteArray(160 * 240) { 128.toByte() }
-                    buffer.dataU.put(chroma)
-                    buffer.dataV.put(chroma)
-                    val frame = VideoFrame(buffer, 0, System.nanoTime())
-                    observer.onFrameCaptured(frame)
-                    frame.release()
-                    Thread.sleep(100)
-                }
-                assertTrue("No visible H.264 frames: ${decoded.get()}", decoded.get() > 20)
-                val stats = CompletableFuture<RTCStatsReport>()
-                client.getStats { stats.complete(it) }
-                val audioPackets = stats.get(5, TimeUnit.SECONDS).statsMap.values
-                    .first { it.type == "inbound-rtp" && it.members["kind"] == "audio" }
-                    .members["packetsReceived"] as Number
-                assertTrue("Unexpected Opus packet count: $audioPackets", audioPackets.toLong() in 1..1500)
-            } finally {
-                observer.onCapturerStopped()
-                track.removeSink(sink)
-            }
-            assertFalse(stopped.get())
         } finally {
-            socket.close()
             server.close()
-            dc.dispose()
-            client.dispose()
             factory.dispose()
             egl.release()
         }

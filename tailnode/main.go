@@ -218,7 +218,9 @@ func main() {
 				host := ip.String()
 				var ln net.Listener
 				var fingerprint string
-				if len(st.CertDomains) > 0 && st.CurrentTailnet != nil && st.CurrentTailnet.MagicDNSEnabled {
+				magicDNS := st.CurrentTailnet != nil && st.CurrentTailnet.MagicDNSEnabled
+				hasCertDomain := len(st.CertDomains) > 0
+				if hasCertDomain && magicDNS {
 					host = st.CertDomains[0]
 					ln, err = node.ListenTLS("tcp", ":8443")
 				} else {
@@ -235,7 +237,10 @@ func main() {
 					status("error", err.Error())
 					return
 				}
-				emit(map[string]string{"event": "ready", "ip": ip.String(), "host": host, "fingerprint": fingerprint})
+				emit(map[string]any{
+					"event": "ready", "ip": ip.String(), "host": host, "fingerprint": fingerprint,
+					"tailnetKnown": st.CurrentTailnet != nil, "magicDNS": magicDNS, "hasCertDomain": hasCertDomain,
+				})
 				server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if !strings.EqualFold(r.Host, host+":8443") {
 						http.Error(w, "Host", 403)

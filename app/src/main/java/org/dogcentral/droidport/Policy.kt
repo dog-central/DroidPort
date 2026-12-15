@@ -89,6 +89,7 @@ class Gate(private val password: String, private val limits: Limits = Limits(), 
     private var remote = ""
     private fun deadline(minutes: Int) = if (minutes == 0) Long.MAX_VALUE else clock() + minutes * 60_000L
     private var expiry = deadline(limits.waitMinutes)
+    private var lastSeen = 0L
     private var failures = 0
     private var nextTry = 0L
 
@@ -104,12 +105,24 @@ class Gate(private val password: String, private val limits: Limits = Limits(), 
         }
         failures = 0
         remote = ip
+        lastSeen = now
         expiry = deadline(limits.sessionMinutes)
         token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
         return token
     }
 
-    @Synchronized fun remainingMs() = if (expiry == Long.MAX_VALUE) expiry else (expiry - clock()).coerceAtLeast(0L)
+    // Allow three missed 5s checks before starting the return window.
+    @Synchronized fun waiting() = token.isNotEmpty() && clock() - lastSeen >= 15_000L
+    @Synchronized fun remainingMs(): Long {
+        val limit = if (waiting() && limits.waitMinutes != 0)
+            minOf(expiry, lastSeen + 15_000L + limits.waitMinutes * 60_000L) else expiry
+        return if (limit == Long.MAX_VALUE) limit else (limit - clock()).coerceAtLeast(0L)
+    }
+    @Synchronized fun checkIn(ip: String, auth: String?): Boolean {
+        if (!allows(ip, auth)) return false
+        lastSeen = clock()
+        return true
+    }
     @Synchronized fun active() = token.isNotEmpty() && remainingMs() > 0
     @Synchronized fun allows(ip: String, auth: String?) =
         active() && remote == ip && auth == "Bearer $token"

@@ -2,9 +2,9 @@
 
 **같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** Android에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. PC, 루팅, USB 디버깅, Shizuku가 필요하지 않습니다.
 
-[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.1/DroidPort-v0.1.0-alpha.1-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.1) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
+[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.2/DroidPort-v0.1.0-alpha.2-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.2) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
 
-> **v0.1.0-alpha.1 · 테스트용 프리릴리스**
+> **v0.1.0-alpha.2 · 테스트용 프리릴리스**
 >
 > Android 10 이상, 64비트 ARM 기기용입니다. 상시 접속을 켜도 화면 공유를 새로 시작할 때는 Android에서 직접 승인해야 합니다. 장시간 무인 운용이나 민감한 정보가 표시되는 기기에는 권장하지 않습니다.
 
@@ -32,7 +32,7 @@
 | 접속할 iPhone | [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)과 Safari |
 | 접속할 PC | [Tailscale](https://tailscale.com/download)과 WebRTC·H.264 지원 브라우저 |
 
-1. Android에서 [첫 프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.1)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.1-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
+1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.2)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.2-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
 2. 파일의 SHA-256을 릴리스의 `SHA256SUMS`와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
 3. Android에서 APK를 열어 설치합니다. 설치 출처 권한이 필요한 경우 파일을 연 앱에만 허용하고 설치가 끝나면 다시 끕니다. 조직의 관리 정책으로 설치가 차단되면 관리자에게 문의하세요.
 4. iPhone 또는 PC에서 Tailscale에 로그인하고 연결을 켭니다. 공유할 Android에는 DroidPort에 내장된 Tailscale 노드가 사용됩니다.
@@ -55,7 +55,8 @@
 2. 인증서 경고가 나타나면 중단하고 [HTTPS 설정](#https)을 확인하세요.
 3. **공유 비밀번호**를 입력하고 **연결하기**를 누릅니다. 인증이 끝나면 영상과 제어 채널이 연결됩니다.
 4. 처음 연결될 때 DroidPort가 앞에 열려 있으면 Android 홈 화면으로 이동합니다. 상태 표시줄만 보이면 Android에서 **홈으로 이동**을 누르세요. 설정 화면은 보호되어 검게 표시됩니다.
-5. 소리를 들으려면 브라우저에서 **소리 켜기**를 누릅니다. **버튼 숨기기**와 **버튼 표시**로 오른쪽 도구 모음을 전환합니다.
+5. 소리를 들으려면 브라우저에서 **소리 켜기**를 누릅니다. 오른쪽 버튼이 화면을 가리면 **사이드바 숨기기**를 누르고, 다시 보려면 **사이드바 표시**를 누릅니다.
+6. 하단 메뉴까지 가리려면 **모두 숨기기**를 누릅니다. iPhone에서는 화면을 **두 손가락으로 동시에 탭**하고 PC에서는 **우클릭**하거나 **Esc**를 누르면 메뉴가 돌아옵니다. 메뉴를 숨겨도 원격 제어는 계속됩니다.
 
 **종료**하려면 브라우저의 **종료**, Android의 **공유 중지** 또는 알림의 **공유 중지**를 누릅니다. 홈으로 이동하는 것만으로는 공유가 끝나지 않습니다. 상시 접속도 종료하려면 별도로 **상시 접속**을 끄세요.
 
@@ -89,14 +90,14 @@ DroidPort는 Tailnet 내부에서만 접속을 받습니다. 공유기 포트 �
 
 Tailnet의 접근 정책에서 신뢰하는 접속 기기만 위 두 포트에 접근하도록 제한하세요. 공용 인터넷에 포트를 열 필요가 없습니다.
 
-- **권장 설정**은 [Tailscale의 MagicDNS와 HTTPS 인증서](https://tailscale.com/docs/how-to/set-up-https-certificates)를 사용하는 것입니다. 이 경우 앱이 `https://droidport.…ts.net:8443` 형태의 주소를 표시합니다. 인증서를 발급하면 해당 DNS 이름이 인증서 투명성 로그에 공개될 수 있습니다.
+- **권장 설정**은 [Tailscale의 MagicDNS와 HTTPS 인증서](https://tailscale.com/docs/how-to/set-up-https-certificates)를 사용하는 것입니다. 관리 콘솔에서 설정을 변경한 뒤에는 노드를 다시 시작하세요. 앱에 **MagicDNS 켜짐 · HTTPS 인증서용 도메인 있음**이 표시되면 `https://droidport.…ts.net:8443` 형태의 주소를 표시합니다. 인증서를 발급하면 해당 DNS 이름이 인증서 투명성 로그에 공개될 수 있습니다.
 - 인증서 기능을 사용할 수 없으면 노드를 시작할 때 개발용 자체 서명 인증서를 생성합니다. 이 경우 IP 주소로 연결하며 브라우저에서 경고가 발생할 수 있습니다. 앱과 브라우저의 인증서 SHA-256 지문을 대조할 수 없다면 비밀번호를 입력하지 마세요. 노드를 재시작하면 지문이 변경될 수 있습니다.
 
 ## 5. 대기 시간과 백그라운드 동작
 
 | 설정 | 기본값 | 설명 |
 | --- | --- | --- |
-| 접속 대기 | 5분 | 화면 공유 준비가 끝난 뒤 첫 로그인까지 허용하는 시간 |
+| 접속 대기 | 5분 | 첫 로그인 또는 브라우저가 백그라운드로 전환된 후 복귀를 기다리는 시간 |
 | 세션 | 30분 | 첫 로그인 성공부터 계산하는 최대 사용 시간 |
 | 자동 화면 꺼짐 방지 | 켜짐 | 앱을 보는 동안과 백그라운드에서 공유 승인 후 대기·전송 중일 때 화면 유지 |
 | 상시 접속 | 꺼짐 | 화면 캡처와 독립적으로 내장 노드와 대기 페이지 유지 |
@@ -106,7 +107,13 @@ Tailnet의 접근 정책에서 신뢰하는 접속 기기만 위 두 포트에 �
 
 상시 접속 중 화면 공유가 꺼져 있으면 브라우저는 대기 페이지만 표시하고 15초마다 새로고침합니다. 이때 로그인, 화면, 소리, 조작은 열리지 않습니다. 부팅 후에도 [화면 공유 승인](https://developer.android.com/media/grow/media-projection)은 Android에서 직접 진행해야 합니다.
 
-Galaxy의 네트워크 점검 주기는 인증된 세션 5초, 공유 승인 후 대기 15초, 상시 접속 유휴 상태 60초입니다. 장애가 반복되면 노드 복구 간격을 30초, 60초, 120초로 늘립니다. 브라우저는 연결이 끊기면 ICE 재협상을 시도하고 약 2분간 회복되지 않으면 종료합니다. 브라우저가 백그라운드에서 중지되면 복구가 지연되거나 실패할 수 있습니다.
+### iPhone에서 다른 앱을 사용한 뒤 돌아오기
+
+다른 앱이나 탭으로 전환하면 브라우저는 영상·소리·조작 연결을 닫고 Android는 공유 승인을 유지합니다. 브라우저의 상태 확인이 15초간 없으면 **복귀 대기**로 바뀝니다. **접속 대기** 시간 안에 원래 탭으로 돌아오면 같은 인증으로 영상과 소리를 다시 연결합니다. 세션 만료 시각은 그대로입니다. 예를 들어 접속 대기가 5분이어도 세션이 2분 남았다면 최대 2분만 기다립니다.
+
+탭을 새로고침하거나 닫거나 iOS가 탭을 메모리에서 제거하면 인증 정보가 사라져 자동 복귀할 수 없습니다. 이때는 Android에서 공유를 중지하고 다시 시작하세요. 두 제한을 모두 0으로 설정하면 탭을 닫아도 공유가 계속 대기할 수 있습니다. 사용을 마치면 **종료** 또는 **공유 중지**를 누르세요.
+
+Galaxy의 네트워크 점검 주기는 인증된 세션 5초, 공유 승인 후 대기 15초, 상시 접속 유휴 상태 60초입니다. 장애가 반복되면 노드 복구 간격을 30초, 60초, 120초로 늘립니다. 브라우저가 화면에 열린 상태에서 연결이 끊기면 ICE 재협상을 시도하고 약 2분간 회복되지 않으면 종료합니다.
 
 <a id="troubleshooting"></a>
 ## 6. 문제 해결
@@ -140,7 +147,7 @@ Android · DroidPort
     └─ AccessibilityService       선택한 원격 입력
 ```
 
-Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE 재협상, 제어 데이터 및 합성 영상·무음 전송을 검사했습니다. 마지막 수정 이후 iPhone에서 실제 화면과 소리를 장시간 함께 전송하는 시험은 아직 완료하지 않았습니다. 다른 제조사의 동작과 부팅 후 복구도 추가 검증이 필요합니다. 멀티터치, 키보드 입력, 무인 화면 잠금 해제는 지원하지 않습니다.
+Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE 재협상, 제어 데이터 및 합성 영상·무음 전송을 검사했습니다. 같은 캡처 소스로 두 번 연속 연결하는 실기기 테스트와 브라우저 복귀 모의 테스트를 통과했습니다. 실제 iPhone에서 앱 전환 후 복귀와 장시간 전송은 아직 검증하지 못했습니다. 다른 제조사의 동작과 부팅 후 복구도 추가 검증이 필요합니다. 멀티터치, 키보드 입력, 무인 화면 잠금 해제는 지원하지 않습니다.
 
 <a id="verify"></a>
 ## 다운로드 확인
@@ -148,7 +155,7 @@ Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE �
 APK와 `SHA256SUMS`를 같은 폴더에 받은 뒤 아래 명령으로 확인합니다. Windows에서는 출력된 해시와 `SHA256SUMS`의 값을 대조합니다.
 
 ```powershell
-Get-FileHash .\DroidPort-v0.1.0-alpha.1-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.1.0-alpha.2-arm64-v8a.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
 ```
 
@@ -178,6 +185,7 @@ Windows에서는 `./gradlew` 대신 `.\gradlew.bat`를 사용할 수 있습니�
 | --- | --- |
 | 디버그 APK | `app/build/outputs/apk/debug/app-debug.apk` |
 | 서명 전 배포용 APK | `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-release-unsigned.apk` |
+| 브라우저 복귀 모의 테스트 (Node.js) | `node --test tests/browser-resume.cjs` |
 | 실기기 테스트 | `./gradlew :app:connectedDebugAndroidTest` |
 
 실기기 테스트는 전용 테스트 기기에서 진행하세요. 로그인 URL 수신 또는 등록된 노드 연결을 확인하고, 일시적으로 상시 접속을 켜서 노드 재시작을 검사합니다. 자체 빌드를 배포하려면 별도 서명이 필요합니다. 프로젝트 배포 키는 저장소에 포함하지 않습니다.

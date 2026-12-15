@@ -34,6 +34,8 @@ object TailNode {
         private set
     var host = ""
         private set
+    var dnsStatus = ""
+        private set
     var fingerprint = ""
         private set
 
@@ -83,6 +85,13 @@ object TailNode {
                             "ready" -> main.post {
                                 if (cancelled) return@post
                                 host = msg.getString("host")
+                                val dns = when {
+                                    !msg.optBoolean("tailnetKnown") -> "확인 불가"
+                                    msg.optBoolean("magicDNS") -> "켜짐"
+                                    else -> "꺼짐"
+                                }
+                                val cert = if (msg.optBoolean("hasCertDomain")) "있음" else "없음"
+                                dnsStatus = "노드 시작 시 MagicDNS $dns · HTTPS 인증서용 도메인 $cert"
                                 fingerprint = msg.getString("fingerprint")
                                 login.value = null
                                 ip.value = msg.getString("ip")

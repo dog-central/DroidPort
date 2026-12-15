@@ -90,6 +90,27 @@ class PolicyTest {
         now = 60000
         assertNull(custom.login(ip, ""))
     }
+    @Test fun resumeRequiresSamePeerAndDoesNotExtendSession() {
+        val gate = Gate("pw", Limits(5, 6)) { now }
+        val auth = "Bearer " + gate.login(ip, "pw")
+        now = 180000
+        assertTrue(gate.waiting())
+        assertFalse(gate.checkIn("100.64.1.3", auth))
+        assertFalse(gate.checkIn(ip, "wrong"))
+        assertEquals(135000L, gate.remainingMs())
+        assertTrue(gate.checkIn(ip, auth))
+        assertFalse(gate.waiting())
+        assertEquals(180000L, gate.remainingMs())
+        now = 360000
+        assertFalse(gate.checkIn(ip, auth))
+    }
+    @Test fun abandonedTabExpiresEvenWithUnlimitedSession() {
+        val gate = Gate("pw", Limits(1, 0)) { now }
+        val auth = "Bearer " + gate.login(ip, "pw")
+        now = 75000
+        assertFalse(gate.checkIn(ip, auth))
+        assertFalse(gate.active())
+    }
     @Test fun callbackOnlyCandidate() {
         val sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
         val candidate = "candidate:1 1 udp 100 192.168.1.2 9876 typ host"

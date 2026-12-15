@@ -7,7 +7,8 @@ import org.json.JSONObject
 class Portal(
     private val context: Context, private val ip: String, password: String,
     private val answer: (String) -> String, private val stop: () -> Unit,
-    limits: Limits = Limits(), private val register: (Int) -> Boolean = { false }
+    limits: Limits = Limits(), private val register: (Int) -> Boolean = { false },
+    private val resetPeer: () -> Unit = {}
 ) {
     fun registerRelay(port: Int) = gate.active() && TailNode.ip.value == ip && register(port)
     val address get() = ip
@@ -45,10 +46,11 @@ class Portal(
             android.os.Handler(android.os.Looper.getMainLooper()).post { Supervisor.refresh() }
             return reply(200, token)
         }
-        if (!gate.allows(remote, request.optString("auth"))) return reply(403)
+        if (!gate.checkIn(remote, request.optString("auth"))) return reply(403)
         return when (path) {
             "/health" -> reply(200, "ok")
-            "/offer" -> runCatching {
+            "/offer", "/resume" -> runCatching {
+                if (path == "/resume") resetPeer()
                 val (sdp, target) = bridgeSdp(answer(body), TailNode.localIp, ip)
                 reply(200, sdp).put("target", target).put("peer", remote)
             }.getOrElse {

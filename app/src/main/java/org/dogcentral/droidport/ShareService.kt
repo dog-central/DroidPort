@@ -95,7 +95,8 @@ class ShareService : Service() {
                 }
                 stream = media
                 media.start()
-                val server = Portal(app, address, intent.getStringExtra("password").orEmpty(), media::answer, ::end, limits, media::registerRelay)
+                val server = Portal(app, address, intent.getStringExtra("password").orEmpty(), media::answer, ::end,
+                    limits, media::registerRelay, media::resetPeer)
                 portal = server
                 if (stopped) return@execute
                 TailNode.startServing(server)
@@ -139,7 +140,7 @@ class ShareService : Service() {
         val bounded = minOf(remaining, 600_000L)
         resourcesHeld?.hold(active, bounded)
         val seconds = remaining / 1000 + if (remaining % 1000 > 0) 1 else 0
-        countdown.value = (if (active) "세션" else "접속 대기") +
+        countdown.value = (if (!active) "접속 대기" else if (gate.waiting()) "복귀 대기" else "세션") +
             if (remaining == Long.MAX_VALUE) " · 무제한" else " · %02d:%02d 남음".format(seconds / 60, seconds % 60)
         if (keepDisplay) displayLock.hold(active, bounded)
         if (active && now - lastMediaCheck >= 5000) {

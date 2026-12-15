@@ -82,7 +82,25 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var relayIp = ""
     @Volatile private var relayPort = -1
-    private val disconnectTimeout = Runnable { if (!closed) finish() }
+    // Reuse the approved capture and audio source, never a suspended browser's DTLS session.
+    @Synchronized fun resetPeer() {
+        check(!closed)
+        releasePeer()
+        ice = CompletableFuture()
+        candidates.clear()
+        relayPort = -1
+        previousOutput = -1L
+        encoded = -1L
+    }
+
+    private fun releasePeer() {
+        channel?.unregisterObserver()
+        channel?.dispose()
+        channel = null
+        peer?.dispose()
+        peer = null
+        connected = false
+    }
 
     private fun dimensions(w: Int, h: Int): Pair<Int, Int> {
         val ratio = minOf(1.0, 1280.0 / maxOf(w, h))
@@ -236,7 +254,6 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
         connected = state == PeerConnection.IceConnectionState.CONNECTED ||
                 state == PeerConnection.IceConnectionState.COMPLETED
         if (connected) {
-            main.removeCallbacks(disconnectTimeout)
             ShareService.stage.value = "WebRTC 연결됨 · 이 설정 화면은 공유되지 않습니다."
             if (firstConnection.compareAndSet(true, false)) main.post {
                 if (!closed && ShareService.running.value) ShareService.showHome.value = true
@@ -244,8 +261,6 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
         }
         if (state == PeerConnection.IceConnectionState.DISCONNECTED || state == PeerConnection.IceConnectionState.FAILED) {
             ShareService.stage.value = "연결 복구 대기 중"
-            main.removeCallbacks(disconnectTimeout)
-            main.postDelayed(disconnectTimeout, 120_000)
         }
     }
     override fun onSignalingChange(state: PeerConnection.SignalingState) {}
@@ -259,9 +274,7 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
     @Synchronized fun close() {
         if (closed) return
         closed = true
-        main.removeCallbacks(disconnectTimeout)
-        channel?.dispose()
-        peer?.dispose()
+        releasePeer()
         record?.release()
         record = null
         runCatching { capture.stopCapture() }

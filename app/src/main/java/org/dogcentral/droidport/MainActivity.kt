@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                     Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(if (ip != null) "●  Tailnet  ·  $ip" else TailNode.label.value, color = mint)
+                            if (ip != null) Text(TailNode.dnsStatus, fontSize = 13.sp)
                             if (!running) {
                                 val login = TailNode.login.value
                                 if (login != null) Button({

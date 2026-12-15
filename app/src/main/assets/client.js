@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const video = $('screen');
 let pc, channel, token, timer, start;
+let suspended = false, reconnectTimer;
 let watchdog, failures = 0, retryAt = 0, recoveryStarted = 0, retries = 0, checking = false;
 
 async function post(path, body = '', keepalive = false) {
@@ -12,25 +13,25 @@ async function post(path, body = '', keepalive = false) {
   let res;
   try {
     res = await fetch(path, {method:'POST', headers, body, keepalive, signal:abort.signal});
+  } catch (cause) {
+    throw Object.assign(new Error('네트워크 연결을 확인하세요.'), {retryable:true, cause});
   } finally {
     clearTimeout(timeout);
   }
+  if (res.status === 403 && token) throw new Error('세션이 만료되었습니다. Android에서 공유를 다시 시작하세요.');
+  if (res.status === 409 || res.status === 503) throw Object.assign(new Error('연결 준비 중'), {retryable:true});
   if (!res.ok) throw new Error(res.status === 403 ?
     '비밀번호, 기존 접속 또는 로그인 시도 제한을 확인하세요.' : await res.text());
   return res.text();
 }
 
 function end(message) {
-  clearTimeout(timer);
-  clearInterval(watchdog);
+  showMenu();
+  setSidebar(true);
+  suspended = false;
+  dropPeer();
   if (token) post('/end', '', true).catch(() => {});
   token = null;
-  if (pc) {
-    pc.onconnectionstatechange = null;
-    pc.close();
-    pc = null;
-  }
-  video.srcObject = null;
   $('viewer').hidden = true;
   $('connect').hidden = false;
   $('message').textContent = message;
@@ -66,7 +67,7 @@ async function inspect(force = false) {
   } catch {
     if (pc === current) $('notice').textContent = '연결 재시도 중…';
   } finally {
-    checking = false;
+    if (pc === current) checking = false;
   }
 }
 
@@ -86,7 +87,47 @@ $('connect').onsubmit = async event => {
   try {
     token = await post('/login', $('password').value);
     $('password').value = '';
-    pc = new RTCPeerConnection({iceServers:[], bundlePolicy:'max-bundle'});
+    if (document.hidden) suspend();
+    else await openPeer(false);
+  } catch (error) {
+    $('join').disabled = Boolean(token);
+    end(error.message);
+  }
+};
+
+function dropPeer() {
+  clearTimeout(timer);
+  clearTimeout(reconnectTimer);
+  clearInterval(watchdog);
+  start = null;
+  checking = false;
+  failures = retries = retryAt = recoveryStarted = 0;
+  if (pc) {
+    pc.onconnectionstatechange = pc.ontrack = null;
+    if (channel) channel.onmessage = null;
+    pc.close();
+    pc = channel = null;
+  }
+  video.srcObject = null;
+}
+
+function suspend() {
+  if (!token || suspended) return;
+  suspended = true;
+  dropPeer();
+  $('notice').textContent = '복귀 대기 중…';
+}
+
+function resume() {
+  if (!suspended || document.hidden || !token) return;
+  suspended = false;
+  $('notice').textContent = '화면 다시 연결 중…';
+  openPeer(true).catch(error => end(error.message));
+}
+
+async function openPeer(resuming) {
+  const current = pc = new RTCPeerConnection({iceServers:[], bundlePolicy:'max-bundle'});
+  try {
     const stream = new MediaStream();
     video.srcObject = stream;
     pc.ontrack = event => stream.addTrack(event.track);
@@ -97,50 +138,91 @@ $('connect').onsubmit = async event => {
     pc.addTransceiver('audio', {direction:'recvonly'});
     channel = pc.createDataChannel('controls');
     channel.onmessage = event => {
-      if (event.data === 'restart') {
+      if (current === pc && event.data === 'restart') {
         failures = 2;
         inspect(true);
       }
     };
     pc.onconnectionstatechange = () => {
+      if (pc !== current) return;
       if (pc.connectionState === 'connected') {
         clearTimeout(timer);
         $('notice').textContent = '';
         $('connect').hidden = true;
         $('viewer').hidden = false;
-        video.play().catch(() => $('notice').textContent = '소리 켜기를 눌러 재생하세요.');
+        video.play().catch(async () => {
+          if (pc !== current) return;
+          video.muted = true;
+          $('sound').textContent = '소리 켜기';
+          try { await video.play(); }
+          catch { if (pc === current) { showMenu(); $('notice').textContent = '소리 켜기를 눌러 재생하세요.'; } }
+        });
       } else if (['disconnected','failed'].includes(pc.connectionState)) {
         $('notice').textContent = '연결 복구 대기 중…';
       }
     };
     await pc.setLocalDescription(await pc.createOffer());
     // The browser initiates ICE checks to the sole Android Tailnet candidate.
-    const sdp = await post('/offer', pc.localDescription.sdp);
+    if (pc !== current) return;
+    const sdp = await post(resuming ? '/resume' : '/offer', current.localDescription.sdp);
+    if (pc !== current) return;
     timer = setTimeout(() => end('Tailnet 미디어 연결 시간이 초과되었습니다.'), 120000);
     await pc.setRemoteDescription({type:'answer', sdp});
-    watchdog = setInterval(inspect, 5000);
+    if (pc === current) watchdog = setInterval(inspect, 5000);
   } catch (error) {
-    $('join').disabled = Boolean(token);
-    end(error.message);
+    if (pc !== current) return;
+    if (!resuming || !error.retryable) throw error;
+    dropPeer();
+    suspended = true;
+    $('notice').textContent = '네트워크 연결 대기 중…';
+    reconnectTimer = setTimeout(resume, 3000);
   }
-};
+}
+
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+window.addEventListener('pagehide', suspend);
+window.addEventListener('pageshow', resume);
+window.addEventListener('online', resume);
 
 function send(command) {
   if (channel?.readyState === 'open') channel.send(JSON.stringify(command));
 }
 document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => send({key:b.dataset.key}));
-$('toggle').onclick = () => {
-  $('toolbar').hidden = !$('toolbar').hidden;
-  $('toggle').textContent = $('toolbar').hidden ? '버튼 표시' : '버튼 숨기기';
+let hintTimer, sidebarWasVisible = true;
+function setSidebar(visible) {
+  $('toolbar').hidden = !visible;
+  $('toggle').setAttribute('aria-expanded', String(visible));
+  $('toggle').textContent = visible ? '사이드바 숨기기' : '사이드바 표시';
+}
+$('toggle').onclick = () => setSidebar($('toolbar').hidden);
+$('hideAll').onclick = () => {
+  start = null;
+  sidebarWasVisible = !$('toolbar').hidden;
+  $('toolbar').hidden = $('menu').hidden = true;
+  $('hint').hidden = false;
+  hintTimer = setTimeout(() => $('hint').hidden = true, 3500);
 };
+function showMenu() {
+  start = null;
+  if (!$('menu').hidden) return;
+  clearTimeout(hintTimer);
+  $('hint').hidden = true;
+  $('menu').hidden = false;
+  setSidebar(sidebarWasVisible);
+}
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('menu').hidden) showMenu();
+});
 $('sound').onclick = async () => {
   video.muted = !video.muted;
+  if (!video.srcObject) return;
   await video.play();
+  if (!video.srcObject) return;
   $('sound').textContent = video.muted ? '소리 켜기' : '음소거';
   $('notice').textContent = video.srcObject.getAudioTracks().length ? '' : '폰에서 내부 소리를 켜세요.';
 };
 $('exit').onclick = () => end('공유를 종료했습니다.');
-window.addEventListener('pagehide', () => end('공유를 종료했습니다.'));
+
 
 function position(e) {
   const rect = video.getBoundingClientRect();
@@ -150,8 +232,17 @@ function position(e) {
   const y = .5 + (e.clientY - rect.top - rect.height/2) / (scale * video.videoHeight);
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return {x,y};
 }
-video.oncontextmenu = e => e.preventDefault();
+video.oncontextmenu = e => {
+  e.preventDefault();
+  if ($('menu').hidden) showMenu();
+};
 video.onpointerdown = e => {
+  // Cancel the first pending tap so the menu gesture never reaches Android.
+  if (e.pointerType === 'touch' && !e.isPrimary) {
+    start = null;
+    if ($('menu').hidden) showMenu();
+    return;
+  }
   if (!e.isPrimary || e.button !== 0) return;
   const p = position(e);
   if (!p) return;

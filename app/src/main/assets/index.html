@@ -25,11 +25,13 @@
       <button data-key="home" aria-label="홈">○</button>
       <button data-key="recent" aria-label="최근 앱">▢</button>
     </div>
-    <nav>
-      <button id="toggle">버튼 숨기기</button>
+    <nav id="menu" aria-label="화면 공유 메뉴">
+      <button id="toggle" aria-controls="toolbar" aria-expanded="true">사이드바 숨기기</button>
       <button id="sound">소리 켜기</button>
+      <button id="hideAll">모두 숨기기</button>
       <button id="exit">종료</button>
     </nav>
+    <output id="hint" role="status" hidden>메뉴 열기 · 두 손가락으로 탭하거나 우클릭 또는 Esc</output>
     <output id="notice" role="status"></output>
   </section>
 </main>
