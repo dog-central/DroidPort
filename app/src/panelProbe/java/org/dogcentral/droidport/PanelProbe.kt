@@ -43,6 +43,26 @@ class PanelProbe : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.action == "probe.wake" && packageName.endsWith(".probe")) {
+            // Exercise the real standby request handler after the app has lost foreground.
+            ConnectionService.enabled.value = true
+            TailNode.ip.value = "100.64.0.1"
+            RemoteWake.configure("emulator-test")
+            val handler = Handler(Looper.getMainLooper())
+            fun request(password: String) {
+                val msg = org.json.JSONObject().put("remote", "100.64.0.2").put("method", "POST")
+                    .put("path", "/wake").put("body", password).put("id", 1)
+                RemoteWake.handle(applicationContext, msg) {
+                    Log.i("WakeProbe", "status=" + it.getInt("status") + " state=" + it.getString("body") +
+                        " interactive=" + getSystemService(PowerManager::class.java).isInteractive +
+                        " locked=" + getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+                }
+            }
+            handler.postDelayed({ request("incorrect") }, 12000)
+            handler.postDelayed({ request("emulator-test") }, 16000)
+            moveTaskToBack(true)
+            return
+        }
         setContentView(View(this).apply {
             keepScreenOn = true
             setBackgroundColor(Color.RED)

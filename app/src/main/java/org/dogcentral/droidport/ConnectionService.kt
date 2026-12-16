@@ -23,6 +23,7 @@ class ConnectionService : Service() {
             enabled.value = on
             val intent = Intent(context, ConnectionService::class.java)
             if (on) context.startForegroundService(intent) else {
+                RemoteWake.configure(null)
                 context.stopService(intent)
                 if (!ShareService.running.value) TailNode.disconnect()
             }
@@ -52,7 +53,8 @@ class ConnectionService : Service() {
         return START_STICKY
     }
     override fun onDestroy() {
-        TailNode.setStandby(false)
+        enabled.value = false
+        RemoteWake.configure(null)
         Supervisor.detach(true)
         if (!ShareService.running.value) TailNode.disconnect()
         super.onDestroy()

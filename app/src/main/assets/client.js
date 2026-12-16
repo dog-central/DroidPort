@@ -18,6 +18,12 @@ async function post(path, body = '', keepalive = false) {
   } finally {
     clearTimeout(timeout);
   }
+  if (res.status === 404 && ['/health','/resume','/login'].includes(path)) {
+    // Locking the phone can replace the sharing portal with standby mid-session.
+    const standby = await fetch('/wake.js', {cache:'no-store'}).catch(() => null);
+    if (standby?.ok) location.reload();
+    throw new Error('공유가 종료되었습니다. 대기 페이지를 다시 여세요.');
+  }
   if (res.status === 403 && token) throw new Error('세션이 만료되었습니다. Android에서 공유를 다시 시작하세요.');
   if (res.status === 409 || res.status === 503) throw Object.assign(new Error('연결 준비 중'), {retryable:true});
   if (!res.ok) throw new Error(res.status === 403 ?

@@ -195,6 +195,26 @@ class MainActivity : ComponentActivity() {
                         }
                         if (standby) {
                             Text("Tailnet 대기 페이지를 유지합니다. 화면 공유는 직접 승인해야 합니다.", color = Color.LightGray, fontSize = 13.sp)
+                            val wakeEnabled by RemoteWake.enabled
+                            var wakePassword by remember { mutableStateOf("") }
+                            Text("접속 시 화면 깨우기", fontWeight = FontWeight.Bold)
+                            Text("공유가 끝나면 대기 페이지에서 별도 비밀번호로 화면만 켭니다. 잠금은 유지됩니다. 상시 접속이나 앱 프로세스가 종료되면 다시 설정하세요.", fontSize = 13.sp)
+                            if (wakeEnabled) {
+                                TextButton({ RemoteWake.configure(null) }) { Text("화면 깨우기 끄기") }
+                            } else {
+                                OutlinedTextField(wakePassword, { wakePassword = it.take(128) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("깨우기 전용 비밀번호 · 10자 이상") },
+                                    visualTransformation = PasswordVisualTransformation())
+                                Button({
+                                    RemoteWake.configure(wakePassword)
+                                    wakePassword = ""
+                                }, enabled = ready && wakePassword.trim().length >= 10) { Text("화면 깨우기 켜기") }
+                            }
+                            if (!ready) {
+                                Text("화면을 켜려면 DroidPort 접근성 서비스가 필요합니다.", fontSize = 13.sp)
+                                TextButton({ startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("접근성 설정 열기") }
+                            }
                             Option("부팅 시 상시 접속 시작", boot) {
                                 boot = it
                                 preferences.edit().putBoolean("boot", it).apply()

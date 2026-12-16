@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$out = Join-Path $root 'build/alpha5'
+$out = Join-Path $root 'build/alpha6'
 New-Item -ItemType Directory -Force $out | Out-Null
-$exe = Join-Path $out 'DroidPort-v0.1.0-alpha.5-windows-x64.exe'
+$exe = Join-Path $out 'DroidPort-v0.1.0-alpha.6-windows-x64.exe'
 & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /out:$exe (Join-Path $PSScriptRoot "Viewer.cs")
 if ($LASTEXITCODE) { throw 'Viewer build failed' }
 $viewer = [Reflection.Assembly]::LoadFile($exe).GetType('Viewer')

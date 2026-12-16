@@ -41,6 +41,7 @@ class Portal(
         val body = request.getString("body")
         if (path == "/login") {
             val token = gate.login(remote, body) ?: return reply(403)
+            if (auth) RemoteWake.onLogin(context)
             loggedIn = true
             ShareService.stage.value = "인증 완료 · 영상 연결 중"
             android.os.Handler(android.os.Looper.getMainLooper()).post { Supervisor.refresh() }
@@ -50,7 +51,10 @@ class Portal(
         return when (path) {
             "/health" -> reply(200, "ok")
             "/offer", "/resume" -> runCatching {
-                if (path == "/resume") resetPeer()
+                if (path == "/resume") {
+                    if (auth) RemoteWake.onLogin(context)
+                    resetPeer()
+                }
                 val (sdp, target) = bridgeSdp(answer(body), TailNode.localIp, ip)
                 reply(200, sdp).put("target", target).put("peer", remote)
             }.getOrElse {

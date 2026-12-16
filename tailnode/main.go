@@ -42,6 +42,7 @@ var sequence atomic.Int64
 var waiting sync.Map
 var serving atomic.Bool
 var standby atomic.Bool
+var wakeEnabled atomic.Bool
 
 func pending(c command) (chan command, bool) {
 	value, ok := waiting.Load(c.Id)
@@ -54,15 +55,21 @@ func pending(c command) (chan command, bool) {
 // The Android process owns the session. No local TCP control port is exposed.
 func portal(w http.ResponseWriter, r *http.Request) {
 	if !serving.Load() {
-		if standby.Load() && r.Method == "GET" && r.URL.Path == "/" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-			io.WriteString(w, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="15"><title>DroidPort</title><h1>DroidPort</h1><p>Tailnet 연결됨 · 화면 공유 대기 중</p><p>Galaxy에서 화면 공유를 승인하면 로그인 화면이 열립니다.</p></html>`)
+		// No login or signaling while MediaProjection is stopped.
+		wakePage := standby.Load() && wakeEnabled.Load() &&
+			((r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/wake.js" || r.URL.Path == "/style.css")) ||
+				(r.Method == "POST" && r.URL.Path == "/wake"))
+		if !wakePage {
+			if standby.Load() && r.Method == "GET" && r.URL.Path == "/" {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+				io.WriteString(w, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="15"><title>DroidPort</title><h1>DroidPort</h1><p>Tailnet 연결됨 · 화면 공유 대기 중</p><p>Galaxy에서 화면 공유를 승인하면 로그인 화면이 열립니다.</p></html>`)
+				return
+			}
+			http.NotFound(w, r)
 			return
 		}
-		http.NotFound(w, r)
-		return
 	}
 	remote, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil || net.ParseIP(remote).To4() == nil {
@@ -144,9 +151,11 @@ func main() {
 				continue
 			}
 			switch c.Op {
-			case "idle":
+			case "idle", "wakeidle":
+				wakeEnabled.Store(c.Op == "wakeidle")
 				standby.Store(true)
 			case "noidle":
+				wakeEnabled.Store(false)
 				standby.Store(false)
 			case "start":
 				serving.Store(true)

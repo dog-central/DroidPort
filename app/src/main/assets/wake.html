@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DroidPort · 화면 깨우기</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <form id="wake" method="post">
+    <div class="mark" aria-hidden="true">☀</div>
+    <h1>화면 깨우기</h1>
+    <p>Android 화면을 켭니다. 잠금 해제와 화면 공유 승인은 Android에서 직접 진행하세요.</p>
+    <input id="secret" type="password" autocomplete="off" required maxlength="128" aria-label="깨우기 전용 비밀번호" placeholder="깨우기 전용 비밀번호">
+    <button id="submitWake">인증하고 화면 켜기</button>
+    <output id="result" role="status">화면 공유 대기 중</output>
+  </form>
+</main>
+<script src="/wake.js"></script>
+</html>

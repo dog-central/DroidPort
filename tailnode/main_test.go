@@ -28,6 +28,34 @@ func TestIdleOnlyServesWaitingPage(t *testing.T) {
 	}
 }
 
+func TestWakeStandbyBoundary(t *testing.T) {
+	standby.Store(true)
+	defer standby.Store(false)
+	defer wakeEnabled.Store(false)
+	for _, tc := range []struct {
+		method, path string
+		enabled      bool
+		code         int
+	}{
+		{"POST", "/wake", false, 404},
+		{"GET", "/wake", true, 404},
+		{"POST", "/wake", true, 403},
+		{"POST", "/login", true, 404},
+		{"POST", "/offer", true, 404},
+		{"GET", "/client.js", true, 404},
+	} {
+		wakeEnabled.Store(tc.enabled)
+		req := httptest.NewRequest(tc.method, "https://100.64.1.5:8443"+tc.path, nil)
+		req.Header.Set("Origin", "https://other.invalid")
+		req.Header.Set("X-DroidPort", "1")
+		rec := httptest.NewRecorder()
+		portal(rec, req)
+		if rec.Code != tc.code {
+			t.Fatalf("%v got %d", tc, rec.Code)
+		}
+	}
+}
+
 func TestBrowserReply(t *testing.T) {
 	reader, writer := io.Pipe()
 	original := out
@@ -40,9 +68,16 @@ func TestBrowserReply(t *testing.T) {
 		writer.Close()
 	}()
 	decoder := json.NewDecoder(reader)
-	for _, path := range []string{"/", "/client.js", "/auth", "/login", "/offer"} {
+	for _, path := range []string{"/", "/client.js", "/auth", "/login", "/offer", "/wake", "/wake.js"} {
+		if path == "/wake" || path == "/wake.js" {
+			serving.Store(false)
+			standby.Store(true)
+			wakeEnabled.Store(true)
+			defer standby.Store(false)
+			defer wakeEnabled.Store(false)
+		}
 		method := "GET"
-		if path == "/login" || path == "/offer" {
+		if path == "/login" || path == "/offer" || path == "/wake" {
 			method = "POST"
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

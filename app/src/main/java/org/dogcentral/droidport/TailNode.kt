@@ -30,7 +30,11 @@ object TailNode {
     fun authenticated() = portal?.gate?.active() == true
     fun setStandby(value: Boolean) {
         standby = value
-        if (ip.value != null) runCatching { send(JSONObject().put("op", if (value) "idle" else "noidle")) }
+        if (ip.value != null) runCatching { send(JSONObject().put("op", when {
+            !value -> "noidle"
+            RemoteWake.enabled.value -> "wakeidle"
+            else -> "idle"
+        })) }
     }
     @Volatile var localIp = ""
         private set
@@ -121,7 +125,9 @@ object TailNode {
                             "http" -> {
                                 val server = portal
                                 if (server != null) send(server.serve(msg))
-                                else send(JSONObject().put("op","reply").put("id",msg.getLong("id")).put("status",403))
+                                else RemoteWake.handle(app, msg) { response ->
+                                    if (process === p && !cancelled) runCatching { send(response) }
+                                }
                             }
                             "error" -> reason = msg.optString("value").take(120)
                         }
