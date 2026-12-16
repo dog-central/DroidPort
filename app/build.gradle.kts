@@ -11,8 +11,8 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.1.0-alpha.7"
+        versionCode = 8
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("native").get().asFile)

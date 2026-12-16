@@ -2,9 +2,9 @@
 
 **같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** 기본 공유에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. 전원 버튼으로 끈 화면은 인증 후 다시 켤 수 있습니다. [기기 화면만 끄기](#panel)에는 Shizuku가 추가로 필요합니다.
 
-[**Windows x64 EXE**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.7/DroidPort-v0.1.0-alpha.7-windows-x64.exe) · [**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.7/DroidPort-v0.1.0-alpha.7-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.7) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
+[**Windows x64 EXE**](https://github.com/dog-central/DroidPort/releases/download/v0.2.0/DroidPort-v0.2.0-windows-x64.exe) · [**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.2.0/DroidPort-v0.2.0-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.2.0) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
 
-> **v0.1.0-alpha.7 · 테스트용 프리릴리스**
+> **v0.2.0 · 정식 릴리스**
 >
 > Android 10 이상, 64비트 ARM 기기용입니다. 상시 접속을 켜도 화면 공유를 새로 시작할 때는 Android에서 직접 승인해야 합니다. 장시간 무인 운용이나 민감한 정보가 표시되는 기기에는 권장하지 않습니다.
 
@@ -32,7 +32,7 @@
 | 접속할 iPhone | [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)과 Safari |
 | 접속할 PC | [Tailscale](https://tailscale.com/download)과 WebRTC·H.264 지원 브라우저 |
 
-1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.7)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.7-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
+1. Android에서 [릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.2.0)의 **Assets**를 열고 `DroidPort-v0.2.0-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
 2. 파일의 SHA-256을 릴리스 본문의 SHA-256와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
 3. Android에서 APK를 열어 설치합니다. 설치 출처 권한이 필요한 경우 파일을 연 앱에만 허용하고 설치가 끝나면 다시 끕니다. 조직의 관리 정책으로 설치가 차단되면 관리자에게 문의하세요.
 4. iPhone 또는 PC에서 Tailscale에 로그인하고 연결을 켭니다. 공유할 Android에는 DroidPort에 내장된 Tailscale 노드가 사용됩니다.
@@ -169,7 +169,9 @@ Galaxy의 네트워크 점검 주기는 인증된 세션 5초, 공유 승인 후
 
 ## 구현과 검증 범위
 
-Galaxy Quantum6(SM-A566S, Android 17)에서 alpha.6 개발판의 화면 깨우기 기능을 확인했습니다. 전원 버튼 입력 후 PC에서 USB로 인증 요청을 전달했을 때 잘못된 비밀번호에는 화면이 꺼진 상태를 유지했고 올바른 비밀번호에는 켜졌습니다. 이때 보안 잠금은 걸려 있지 않았습니다. 실제 Tailnet을 통한 화면 깨우기는 아직 검증하지 못했습니다. alpha.7은 같은 화면 깨우기 코드를 사용합니다.
+Galaxy Quantum6(SM-A566S, Android 17)에서 alpha.6 개발판의 화면 깨우기 기능을 확인했습니다. 전원 버튼 입력 후 PC에서 USB로 인증 요청을 전달했을 때 잘못된 비밀번호에는 화면이 꺼진 상태를 유지했고 올바른 비밀번호에는 켜졌습니다. 이때 보안 잠금은 걸려 있지 않았습니다. 이후 Windows PC에서 실제 Tailscale 경로로 HTTPS 대기 페이지에 접속했습니다. 페이지를 열거나 틀린 비밀번호를 전송하면 화면이 꺼진 상태로 유지됐고, 올바른 비밀번호를 전송하면 디스플레이가 켜졌습니다. v0.2.0은 같은 화면 깨우기 코드를 사용합니다.
+
+브라우저 좌표 변환 테스트는 네 가지 창·영상 크기 조합에서 각각 9개 지점과 영상 밖 여백을 검사합니다. 실제 마우스 클릭과 갤럭시 터치 좌표 간 오차는 측정하지 않았습니다.
 
 ```text
 iPhone / PC 브라우저
@@ -189,18 +191,18 @@ Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE �
 <a id="verify"></a>
 ## 다운로드 확인
 
-받은 파일의 해시를 [릴리스 본문](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.7)의 SHA-256과 대조하세요.
+받은 파일의 해시를 [릴리스 본문](https://github.com/dog-central/DroidPort/releases/tag/v0.2.0)의 SHA-256과 대조하세요.
 
 ```powershell
-Get-FileHash .\DroidPort-v0.1.0-alpha.7-arm64-v8a.apk -Algorithm SHA256
-Get-FileHash .\DroidPort-v0.1.0-alpha.7-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.2.0-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.2.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ```sh
 # macOS
-shasum -a 256 DroidPort-v0.1.0-alpha.7-arm64-v8a.apk
+shasum -a 256 DroidPort-v0.2.0-arm64-v8a.apk
 # Linux
-sha256sum DroidPort-v0.1.0-alpha.7-arm64-v8a.apk
+sha256sum DroidPort-v0.2.0-arm64-v8a.apk
 ```
 
 <a id="build"></a>
