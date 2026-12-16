@@ -11,19 +11,31 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.0-alpha.4"
+        versionCode = 5
+        versionName = "0.1.0-alpha.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("native").get().asFile)
+    if (providers.gradleProperty("panelProbe").isPresent) {
+        sourceSets["debug"].apply {
+            kotlin.srcDir("src/panelProbe/java")
+            manifest.srcFile("src/panelProbe/AndroidManifest.xml")
+        }
+        defaultConfig.ndk.abiFilters += "x86_64"
+        buildTypes["debug"].applicationIdSuffix = ".probe"
+    } else if (providers.gradleProperty("isolatedTest").isPresent) {
+        buildTypes["debug"].applicationIdSuffix = ".isolatedtest"
+    }
     packaging.jniLibs {
         useLegacyPackaging = true
         keepDebugSymbols += "**/libtailnode.so"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; aidl = true }
 }
 
 dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.material3:material3:1.4.0")
     implementation("io.github.webrtc-sdk:android:144.7559.15")

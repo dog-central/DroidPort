@@ -1,10 +1,10 @@
 # DroidPort
 
-**같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** Android에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. PC, 루팅, USB 디버깅, Shizuku가 필요하지 않습니다.
+**같은 Tailnet에 연결된 브라우저에서 Android 화면을 보고 조작하세요.** 기본 공유에는 DroidPort 하나만 설치하면 됩니다. iPhone에서는 Tailscale을 켜고 카메라로 QR 코드를 스캔하면 Safari에서 접속할 수 있습니다. alpha.5의 [기기 화면만 끄기](#panel)에는 Shizuku가 추가로 필요합니다.
 
-[**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.4/DroidPort-v0.1.0-alpha.4-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.4) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
+[**Windows x64 EXE**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.5/DroidPort-v0.1.0-alpha.5-windows-x64.exe) · [**Android APK 다운로드**](https://github.com/dog-central/DroidPort/releases/download/v0.1.0-alpha.5/DroidPort-v0.1.0-alpha.5-arm64-v8a.apk) · [릴리스 노트와 체크섬](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.5) · [문제 해결](#troubleshooting) · [소스에서 빌드](#build)
 
-> **v0.1.0-alpha.4 · 테스트용 프리릴리스**
+> **v0.1.0-alpha.5 · 테스트용 프리릴리스**
 >
 > Android 10 이상, 64비트 ARM 기기용입니다. 상시 접속을 켜도 화면 공유를 새로 시작할 때는 Android에서 직접 승인해야 합니다. 장시간 무인 운용이나 민감한 정보가 표시되는 기기에는 권장하지 않습니다.
 
@@ -32,8 +32,8 @@
 | 접속할 iPhone | [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)과 Safari |
 | 접속할 PC | [Tailscale](https://tailscale.com/download)과 WebRTC·H.264 지원 브라우저 |
 
-1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.4)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.4-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
-2. 파일의 SHA-256을 릴리스의 `SHA256SUMS`와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
+1. Android에서 [프리릴리스](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.5)의 **Assets**를 열고 `DroidPort-v0.1.0-alpha.5-arm64-v8a.apk`를 받습니다. `Source code` 압축 파일은 개발용입니다.
+2. 파일의 SHA-256을 릴리스 본문의 SHA-256와 대조합니다. PC에서 확인하는 방법은 [아래](#verify)를 참고하세요.
 3. Android에서 APK를 열어 설치합니다. 설치 출처 권한이 필요한 경우 파일을 연 앱에만 허용하고 설치가 끝나면 다시 끕니다. 조직의 관리 정책으로 설치가 차단되면 관리자에게 문의하세요.
 4. iPhone 또는 PC에서 Tailscale에 로그인하고 연결을 켭니다. 공유할 Android에는 DroidPort에 내장된 Tailscale 노드가 사용됩니다.
 
@@ -52,6 +52,8 @@
 
 ### iPhone 또는 PC에서
 
+Windows x64에서는 EXE를 실행하고 앱에서 복사한 HTTPS 주소를 붙여넣은 뒤 Chrome 또는 Edge를 선택해 **전용 창으로 연결**을 누르세요. 기본 경로에 설치한 브라우저가 목록에 표시됩니다. EXE 없이 브라우저에서 직접 열어도 됩니다.
+
 1. iPhone 카메라로 QR 코드를 스캔하거나 브라우저 주소창에 **앱에 표시된 HTTPS 주소 전체**를 입력합니다. 포트 `:8443`을 포함하세요. QR 코드는 기기에서 생성되며 주소만 담습니다.
 2. 인증서 경고가 나타나면 중단하고 [HTTPS 설정](#https)을 확인하세요.
 3. **공유 비밀번호**를 입력하고 **연결하기**를 누릅니다. 인증이 끝나면 영상과 제어 채널이 연결됩니다.
@@ -60,6 +62,16 @@
 6. 하단 메뉴까지 가리려면 **모두 숨기기**를 누릅니다. iPhone에서는 화면을 **두 손가락으로 동시에 탭**하고 PC에서는 **우클릭**하거나 **Esc**를 누르면 메뉴가 돌아옵니다. 메뉴를 숨겨도 원격 제어는 계속됩니다.
 
 **종료**하려면 브라우저의 **종료**, Android의 **공유 중지** 또는 알림의 **공유 중지**를 누릅니다. 홈으로 이동하는 것만으로는 공유가 끝나지 않습니다. 상시 접속도 종료하려면 별도로 **상시 접속**을 끄세요.
+
+### 양방향 클립보드
+
+공유를 시작하기 전에 Android에서 **비밀번호 보호 → 원격 제어 → 클립보드 공유**를 켜고 DroidPort 접근성 서비스를 허용하세요. 브라우저 하단 **클립보드**를 엽니다.
+
+- **Android → iPhone·PC** — 원격 화면에서 글을 복사하고 **Android에서 가져오기 → 내 기기에 복사**를 누릅니다. 가져오는 순간 Android에 작은 창이 뜹니다. 브라우저가 복사를 차단하면 선택된 글을 직접 복사하세요.
+- **iPhone·PC → Android** — 입력창에 붙여넣고 **Android 클립보드로 보내기**를 누릅니다. 원격 입력란을 길게 눌러 붙여넣습니다.
+- **바로 입력** — Android 13 이상에서 원격 입력란을 먼저 선택한 뒤 클립보드 창에 글을 넣고 **Android 입력란에 바로 입력**을 누릅니다. 지원하지 않는 앱에서는 수동 붙여넣기를 사용하세요.
+
+한 번에 UTF-8 8 KiB까지 일반 텍스트만 전송합니다. 연결한 사용자가 Android의 현재 클립보드를 읽거나 덮어쓸 수 있으므로 신뢰하는 기기에서만 켜세요. 자동 동기화와 전송 기록 저장은 없습니다. 창을 닫거나 탭을 바꾸면 입력창이 비워집니다. 각 기기의 시스템 클립보드와 키보드 기록에는 내용이 남을 수 있습니다.
 
 ## 3. 권한과 개인정보
 
@@ -108,6 +120,18 @@ Tailnet의 접근 정책에서 신뢰하는 접속 기기만 위 두 포트에 �
 
 상시 접속 중 화면 공유가 꺼져 있으면 브라우저는 대기 페이지만 표시하고 15초마다 새로고침합니다. 이때 로그인, 화면, 소리, 조작은 열리지 않습니다. 부팅 후에도 [화면 공유 승인](https://developer.android.com/media/grow/media-projection)은 Android에서 직접 진행해야 합니다.
 
+<a id="panel"></a>
+### 기기 화면만 끄고 접속하기 (alpha.5부터)
+
+Android 15 이상에서 지원하는 선택 기능입니다. **화면이 꺼져도 기기는 잠금 해제 상태이며 주변 사람이 터치할 수 있습니다.** 안전한 장소에서만 사용하세요. 보호된 앱은 계속 검게 표시될 수 있습니다.
+
+1. [Shizuku 공식 안내](https://shizuku.rikka.app/guide/setup/)에 따라 기기에서 Shizuku를 시작합니다. 무선 디버깅 방식은 재부팅 후 다시 시작해야 합니다.
+2. DroidPort에서 **비밀번호 보호**, **원격 제어**, **자동 화면 꺼짐 방지**를 켜고 접근성 서비스를 허용합니다. 나중에 접속할 경우 접속 대기 시간도 조정하세요. 기본은 5분입니다.
+3. **화면 공유 시작**을 눌러 승인하고 접속 주소를 저장합니다. **기기 화면만 끄기 · Shizuku**를 누릅니다. 처음에는 Shizuku 권한을 허용한 뒤 버튼을 다시 누릅니다. 이 권한은 강력하므로 신뢰하는 빌드에만 허용하세요.
+4. 기기 화면이 꺼진 뒤 브라우저에서 저장한 주소를 열고 인증합니다. **인증 후 WebRTC 제어 채널이 연결되면 기기 화면이 자동으로 켜집니다.** 주소를 열기만 하거나 인증에 실패하면 켜지지 않습니다. 접속 전 공유가 끝나도 화면 복구를 시도합니다.
+
+이 기능은 Android의 물리 디스플레이 전원만 전환합니다. 기기를 전원 버튼으로 잠그거나 공유를 중지하면 새 공유에는 다시 승인이 필요합니다. 상시 접속만 켜 놓으면 대기 페이지만 열립니다. 제조사별 시스템 API 차이, 외부 모니터나 여러 물리 패널, 절전 정책에 따라 동작하지 않거나 화면이 다시 켜질 수 있습니다. 화면 복구에 실패하면 기기 전원 버튼으로 다시 켜세요.
+
 ### iPhone에서 다른 앱을 사용한 뒤 돌아오기
 
 다른 앱이나 탭으로 전환하면 브라우저는 영상·소리·조작 연결을 닫고 Android는 공유 승인을 유지합니다. 브라우저의 상태 확인이 15초간 없으면 **복귀 대기**로 바뀝니다. **접속 대기** 시간 안에 원래 탭으로 돌아오면 같은 인증으로 영상과 소리를 다시 연결합니다. 세션 만료 시각은 그대로입니다. 예를 들어 접속 대기가 5분이어도 세션이 2분 남았다면 최대 2분만 기다립니다.
@@ -149,23 +173,23 @@ Android · DroidPort
     └─ AccessibilityService       선택한 원격 입력
 ```
 
-Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE 재협상, 제어 데이터 및 합성 영상·무음 전송을 검사했습니다. 같은 캡처 소스로 두 번 연속 연결하는 실기기 테스트와 브라우저 복귀 모의 테스트를 통과했습니다. 실제 iPhone에서 앱 전환 후 복귀와 장시간 전송은 아직 검증하지 못했습니다. 다른 제조사의 동작과 부팅 후 복구도 추가 검증이 필요합니다. 멀티터치, 키보드 입력, 무인 화면 잠금 해제는 지원하지 않습니다.
+Galaxy Quantum6(SM-A566S)에서 내장 노드 연결과 복구, QR 판독, ICE 재협상, 제어 데이터 및 합성 영상·무음 전송을 검사했습니다. 같은 캡처 소스로 두 번 연속 연결하는 실기기 테스트와 브라우저 복귀 모의 테스트를 통과했습니다. 실제 iPhone에서 앱 전환 후 복귀와 장시간 전송은 아직 검증하지 못했습니다. 다른 제조사의 동작과 부팅 후 복구도 추가 검증이 필요합니다. 멀티터치, 실시간 키보드 전달, 무인 화면 잠금 해제는 지원하지 않습니다.
 
 <a id="verify"></a>
 ## 다운로드 확인
 
-APK와 `SHA256SUMS`를 같은 폴더에 받은 뒤 아래 명령으로 확인합니다. Windows에서는 출력된 해시와 `SHA256SUMS`의 값을 대조합니다.
+받은 파일의 해시를 [릴리스 본문](https://github.com/dog-central/DroidPort/releases/tag/v0.1.0-alpha.5)의 SHA-256과 대조하세요.
 
 ```powershell
-Get-FileHash .\DroidPort-v0.1.0-alpha.4-arm64-v8a.apk -Algorithm SHA256
-Get-Content .\SHA256SUMS
+Get-FileHash .\DroidPort-v0.1.0-alpha.5-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\DroidPort-v0.1.0-alpha.5-windows-x64.exe -Algorithm SHA256
 ```
 
 ```sh
 # macOS
-shasum -a 256 -c SHA256SUMS
+shasum -a 256 DroidPort-v0.1.0-alpha.5-arm64-v8a.apk
 # Linux
-sha256sum -c SHA256SUMS
+sha256sum DroidPort-v0.1.0-alpha.5-arm64-v8a.apk
 ```
 
 <a id="build"></a>
@@ -180,6 +204,8 @@ go -C tailnode mod verify
 go -C tailnode test ./...
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
+
+Windows 뷰어는 .NET Framework 4.x가 설치된 Windows x64에서 PowerShell로 `.\windows\build.ps1`을 실행해 빌드합니다.
 
 Windows에서는 `./gradlew` 대신 `.\gradlew.bat`를 사용할 수 있습니다.
 

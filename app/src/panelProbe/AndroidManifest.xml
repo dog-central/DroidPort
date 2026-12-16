@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <application>
+        <activity android:name="org.dogcentral.droidport.PanelProbe" android:exported="true"/>
+        <service android:name="org.dogcentral.droidport.ProbeCapture" android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
+    </application>
+</manifest>

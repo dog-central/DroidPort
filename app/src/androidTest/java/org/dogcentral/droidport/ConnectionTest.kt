@@ -45,7 +45,8 @@ class ConnectionTest {
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext)).createPeerConnectionFactory()
         val stopped = AtomicBoolean()
         val received = LinkedBlockingQueue<String>()
-        val server = Stream(ctx, Intent(), true, { stopped.set(true) }) { received.offer(it) }
+        val ready = LinkedBlockingQueue<Boolean>()
+        val server = Stream(ctx, Intent(), true, { stopped.set(true) }, { ready.offer(true) }) { text, _ -> received.offer(text) }
         val config = PeerConnection.RTCConfiguration(emptyList()).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
@@ -103,8 +104,10 @@ class ConnectionTest {
                     }
                     assertFalse("Unexpected stop during ICE", stopped.get())
                     assertEquals(DataChannel.State.OPEN, dc.state())
-                    dc.send(DataChannel.Buffer(ByteBuffer.wrap("ping".toByteArray()), false))
-                    assertEquals("ping", received.poll(5, TimeUnit.SECONDS))
+                    assertEquals(true, ready.poll(5, TimeUnit.SECONDS))
+                    val payload = "한글📋".repeat(500)
+                    dc.send(DataChannel.Buffer(ByteBuffer.wrap(payload.toByteArray()), false))
+                    assertEquals(payload, received.poll(5, TimeUnit.SECONDS))
                     // Exercise the external audio callback in silence and send synthetic
                     // changing luminance through the hardware H.264 encoder and decoder.
                     val source = Stream::class.java.getDeclaredField("videoSource").apply { isAccessible = true }

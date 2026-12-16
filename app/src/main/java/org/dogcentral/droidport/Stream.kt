@@ -22,7 +22,8 @@ private class Description : SdpObserver {
 }
 
 class Stream(context: Context, permission: Intent, private val sound: Boolean,
-             val finish: () -> Unit, val input: (String) -> Unit) : PeerConnection.Observer {
+             val finish: () -> Unit, private val onReady: () -> Unit = {},
+             val input: (String, DataChannel) -> Unit) : PeerConnection.Observer {
     private val ctx = context.applicationContext
     private val egl = EglBase.create()
     private val helper = SurfaceTextureHelper.create("Screen", egl.eglBaseContext)
@@ -77,7 +78,7 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
     @Volatile private var encoded = -1L
     private val candidates = java.util.concurrent.CopyOnWriteArrayList<IceCandidate>()
     private var peer: PeerConnection? = null
-    private var channel: DataChannel? = null
+    @Volatile private var channel: DataChannel? = null
     @Volatile private var closed = false
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var relayIp = ""
@@ -216,17 +217,30 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
         return pc.addIceCandidate(IceCandidate(mid, 0, "candidate:1 1 udp 2122260223 $relayIp $port typ host"))
     }
 
+    fun current(dc: DataChannel) = !closed && channel === dc
+
+    @Synchronized fun respond(dc: DataChannel, message: String) {
+        if (current(dc) && dc.state() == DataChannel.State.OPEN)
+            dc.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(message.toByteArray()), false))
+    }
+
     override fun onDataChannel(dc: DataChannel) {
         if (dc.label() != "controls" || channel != null) return
         channel = dc
+        val notified = java.util.concurrent.atomic.AtomicBoolean()
+        fun checkReady() {
+            if (dc.state() == DataChannel.State.OPEN && notified.compareAndSet(false, true))
+                main.post { if (current(dc)) onReady() }
+        }
         dc.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) {}
-            override fun onStateChange() {}
+            override fun onStateChange() = checkReady()
             override fun onMessage(msg: DataChannel.Buffer) {
-                if (closed || msg.binary || msg.data.remaining() > 1024) return
-                input(Charsets.UTF_8.decode(msg.data).toString())
+                if (closed || msg.binary || msg.data.remaining() > 50 * 1024) return
+                input(Charsets.UTF_8.decode(msg.data).toString(), dc)
             }
         })
+        checkReady()
     }
     override fun onSelectedCandidatePairChanged(event: CandidatePairChangeEvent) {
         if (closed) return

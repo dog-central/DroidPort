@@ -4,7 +4,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-// QR codes and the clipboard must contain the connection URL only.
+// QR codes and the Copy Link action must contain the connection URL only.
 fun isShareLink(url: String): Boolean = runCatching {
     val uri = java.net.URI(url)
     uri.scheme == "https" && uri.host != null && uri.port == 8443 &&

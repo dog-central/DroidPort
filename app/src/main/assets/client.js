@@ -96,6 +96,7 @@ $('connect').onsubmit = async event => {
 };
 
 function dropPeer() {
+  closeClipboard();
   clearTimeout(timer);
   clearTimeout(reconnectTimer);
   clearInterval(watchdog);
@@ -137,7 +138,9 @@ async function openPeer(resuming) {
     receiver.setCodecPreferences(h264);
     pc.addTransceiver('audio', {direction:'recvonly'});
     channel = pc.createDataChannel('controls');
+    channel.onclose = () => { if (current === pc) closeClipboard(); };
     channel.onmessage = event => {
+      if (current === pc && event.data !== 'restart') receiveClipboard(event.data);
       if (current === pc && event.data === 'restart') {
         failures = 2;
         inspect(true);
@@ -255,4 +258,76 @@ video.onpointerup = e => {
   const p = position(e);
   if (p) send({key:'gesture', x:start.x, y:start.y, toX:p.x, toY:p.y, ms:Math.round(e.timeStamp-start.time)});
   start = null;
+};
+
+const dialog = $('clipDialog'), clipText = $('clipText'), clipStatus = $('clipStatus');
+let clipSequence = 0, pendingClip, clipTimeout;
+function clipDone(message) {
+  clearTimeout(clipTimeout);
+  pendingClip = null;
+  clipText.readOnly = false;
+  for (const id of ['clipRead','clipWrite','clipType','clipCopy']) $(id).disabled = false;
+  clipStatus.textContent = message;
+}
+function closeClipboard() {
+  if (dialog.open) dialog.close();
+  clipText.value = '';
+  clipDone('');
+}
+$('clips').onclick = () => {
+  start = null;
+  clipDone('텍스트 최대 8 KiB · 창을 닫으면 내용이 지워집니다.');
+  dialog.showModal();
+};
+$('clipClose').onclick = closeClipboard;
+dialog.oncancel = closeClipboard;
+function requestClip(action) {
+  if (pendingClip) return;
+  if (channel?.readyState !== 'open') return clipDone('연결 후 다시 시도하세요.');
+  const text = action === 'read' ? undefined : clipText.value;
+  if (text !== undefined && (!text || new TextEncoder().encode(text).length > 8192))
+    return clipDone('비어 있지 않은 8 KiB 이하 텍스트를 입력하세요.');
+  const id = ++clipSequence;
+  pendingClip = {id,action};
+  clipText.readOnly = true;
+  for (const key of ['clipRead','clipWrite','clipType','clipCopy']) $(key).disabled = true;
+  clipStatus.textContent = 'Android 응답 대기 중…';
+  clipTimeout = setTimeout(() => clipDone('응답이 없습니다. Android에서 결과를 확인하세요.'), 8000);
+  try { send({key:'clipboard',id,action,text}); }
+  catch { clipDone('전송하지 못했습니다. 연결을 확인하세요.'); }
+}
+function receiveClipboard(data) {
+  if (!dialog.open || !pendingClip || typeof data !== 'string') return;
+  let msg;
+  try { msg = JSON.parse(data); } catch { return; }
+  if (msg?.key !== 'clipboard' || msg.id !== pendingClip.id) return;
+  if (msg.status === 'read' && pendingClip.action === 'read' && typeof msg.text === 'string') {
+    clipText.value = msg.text;
+    return clipDone('가져왔습니다. 내 기기에 복사를 누르세요.');
+  }
+  clipDone(({
+    disabled:'Android에서 비밀번호 보호, 원격 제어, 클립보드 공유와 접근성 설정을 확인하세요.',
+    empty:'Android에서 읽을 수 있는 텍스트가 없습니다.',
+    invalid:'텍스트만 최대 8 KiB까지 공유할 수 있습니다.',
+    busy:'처리 중입니다. 잠시 후 다시 시도하세요.',
+    written:'Android에 복사했습니다. 입력란을 길게 눌러 붙여넣으세요.',
+    typed:'입력을 요청했습니다. Android 화면에서 확인하세요.',
+    focus:'Android 입력란을 먼저 선택하거나 클립보드로 보내세요.',
+    unsupported:'바로 입력은 Android 13 이상에서 지원합니다.'
+  })[msg.status] || '처리하지 못했습니다. 잠금과 권한을 확인하세요.');
+}
+$('clipRead').onclick = () => requestClip('read');
+$('clipWrite').onclick = () => requestClip('write');
+$('clipType').onclick = () => requestClip('type');
+$('clipCopy').onclick = async () => {
+  if (!clipText.value) return clipDone('복사할 내용이 없습니다.');
+  try {
+    await navigator.clipboard.writeText(clipText.value);
+    if (dialog.open) clipStatus.textContent = '내 기기에 복사했습니다.';
+  } catch {
+    if (!dialog.open) return;
+    clipText.focus();
+    clipText.select();
+    clipStatus.textContent = '선택된 텍스트를 직접 복사하세요.';
+  }
 };

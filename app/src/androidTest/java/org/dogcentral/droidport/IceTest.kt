@@ -15,7 +15,7 @@ class IceTest {
         val local = cm.getLinkProperties(cm.activeNetwork)!!.linkAddresses
             .first { it.address is Inet4Address }.address.hostAddress!!
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
-        val media = Stream(context, Intent(), false, {}, {})
+        val media = Stream(context, Intent(), false, {}) { _, _ -> }
         try {
             val fingerprint = List(32) { "AB" }.joinToString(":")
             val offer = """

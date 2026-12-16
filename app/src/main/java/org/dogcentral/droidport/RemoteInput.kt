@@ -14,9 +14,9 @@ class RemoteInput : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
-    fun accept(text: String) {
+    fun accept(cmd: JSONObject) {
         runCatching {
-            val cmd = JSONObject(text)
+
             when (val action = cmd.getString("key")) {
                 "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
                 "back" -> performGlobalAction(GLOBAL_ACTION_BACK)

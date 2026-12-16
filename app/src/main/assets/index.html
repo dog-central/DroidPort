@@ -28,12 +28,22 @@
     <nav id="menu" aria-label="화면 공유 메뉴">
       <button id="toggle" aria-controls="toolbar" aria-expanded="true">사이드바 숨기기</button>
       <button id="sound">소리 켜기</button>
+      <button id="clips" aria-haspopup="dialog">클립보드</button>
       <button id="hideAll">모두 숨기기</button>
       <button id="exit">종료</button>
     </nav>
     <output id="hint" role="status" hidden>메뉴 열기 · 두 손가락으로 탭하거나 우클릭 또는 Esc</output>
     <output id="notice" role="status"></output>
   </section>
+  <dialog id="clipDialog" aria-labelledby="clipTitle">
+    <header><strong id="clipTitle">클립보드</strong><button id="clipClose" autofocus>닫기</button></header>
+    <button id="clipRead">Android에서 가져오기</button>
+    <textarea id="clipText" aria-label="공유할 텍스트" placeholder="여기에 붙여넣거나 입력하세요" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <button id="clipCopy">내 기기에 복사</button>
+    <button id="clipWrite">Android 클립보드로 보내기</button>
+    <button id="clipType">Android 입력란에 바로 입력</button>
+    <output id="clipStatus" role="status"></output>
+  </dialog>
 </main>
 <script src="/client.js"></script>
 </html>

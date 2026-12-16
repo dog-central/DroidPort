@@ -18,6 +18,8 @@ class ShareService : Service() {
         val stage = mutableStateOf("")
         val countdown = mutableStateOf("")
         val fingerprint = mutableStateOf("")
+        val panelStatus = mutableStateOf("")
+        internal var blankPanel: (() -> Unit)? = null
         private val worker = Executors.newSingleThreadExecutor()
     }
     private val main = Handler(Looper.getMainLooper())
@@ -25,8 +27,10 @@ class ShareService : Service() {
     @Volatile private var portal: Portal? = null
     private var stream: Stream? = null
     private var address = ""
+    private val clipboard = ClipboardBridge()
     private var controls = false
     private var keepDisplay = false
+    private var panel: PanelController? = null
     private val displayLock by lazy { SharingDisplay(getSystemService(PowerManager::class.java)) }
     private var resourcesHeld: SessionResources? = null
     private var lastMediaCheck = 0L
@@ -65,9 +69,13 @@ class ShareService : Service() {
             .setContentText("공유 상태를 확인하려면 누르세요").setOngoing(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "공유 중지", stop).build()).build())
         running.value = true
+        panelStatus.value = ""
         stage.value = "브라우저 접속 대기 중"
         status.value = "보안 연결 준비 중…"
         controls = intent.getBooleanExtra("controls", false)
+        val allowClipboard = controls && intent.getBooleanExtra("clipboard", false) &&
+            intent.getStringExtra("password").orEmpty().trim().length >= 10
+        if (allowClipboard) clipboard.enableInput(RemoteInput.instance)
         keepDisplay = intent.getBooleanExtra("keepDisplay", true)
         val limits = Limits(intent.getIntExtra("wait", 5), intent.getIntExtra("session", 30))
         val initial = if (limits.waitMinutes == 0) 600_000L else limits.waitMinutes * 60_000L
@@ -87,10 +95,17 @@ class ShareService : Service() {
                 // Its network receivers must survive until PeerConnection.dispose().
                 val app = applicationContext
                 PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
-                val media = Stream(app, permission, intent.getBooleanExtra("audio", false), ::end) { text ->
+                val media = Stream(app, permission, intent.getBooleanExtra("audio", false), ::end, ::onViewerReady) { text, dc ->
                     main.post {
-                        if (controls && !stopped && portal?.gate?.active() == true && TailNode.ip.value == address)
-                            RemoteInput.instance?.accept(text)
+                        fun active() = !stopped && portal?.gate?.active() == true &&
+                            TailNode.ip.value == address && stream?.current(dc) == true
+                        if (!active()) return@post
+                        val cmd = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return@post
+                        if (cmd.optString("key") == "clipboard") {
+                            clipboard.request(cmd, { allowClipboard && active() }) { response ->
+                                if (active()) stream?.respond(dc, response)
+                            }
+                        } else if (controls && text.length <= 1024) RemoteInput.instance?.accept(cmd)
                     }
                 }
                 stream = media
@@ -104,6 +119,10 @@ class ShareService : Service() {
                     if (!stopped) {
                         fingerprint.value = TailNode.fingerprint
                         status.value = "https://${TailNode.host}:8443"
+                        if (android.os.Build.VERSION.SDK_INT >= 35 && keepDisplay && controls &&
+                            intent.getStringExtra("password").orEmpty().trim().length >= 10) {
+                            blankPanel = ::turnPanelOff
+                        }
                         monitor()
                     }
                 }
@@ -117,6 +136,28 @@ class ShareService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    private fun onViewerReady() {
+        if (stopped || portal?.gate?.active() != true || TailNode.ip.value != address) return
+        if (panel?.closed == false) {
+            panelStatus.value = "브라우저 연결됨 · 화면 켜기 요청"
+            panel?.close()
+        }
+    }
+
+    private fun turnPanelOff() {
+        if (stopped || panel?.closed == false) return
+        if (!displayLock.held || RemoteInput.instance == null) {
+            panelStatus.value = "화면 유지 및 접근성 서비스 상태를 확인하세요."
+            return
+        }
+        panelStatus.value = "화면을 끄는 중…"
+        val controller = PanelController(applicationContext) { message ->
+            if (!stopped) panelStatus.value = message
+        }
+        panel = controller
+        controller.start()
     }
 
     private fun monitor() {
@@ -154,6 +195,11 @@ class ShareService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        clipboard.close()
+        blankPanel = null
+        panel?.close()
+        panel = null
+        panelStatus.value = ""
         resourcesHeld?.close()
         resourcesHeld = null
         if (keepDisplay) displayLock.close()

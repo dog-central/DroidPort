@@ -29,9 +29,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
     private var sound by mutableStateOf(false)
+    private var clipboardEnabled by mutableStateOf(false)
     private var controls by mutableStateOf(false)
     private var auth by mutableStateOf(true)
     private var password by mutableStateOf("")
@@ -39,12 +41,33 @@ class MainActivity : ComponentActivity() {
     private var waitMinutes by mutableStateOf("5")
     private var sessionMinutes by mutableStateOf("30")
     private var keepDisplay by mutableStateOf(true)
+    private val panelPermission = Shizuku.OnRequestPermissionResultListener { request, result ->
+        if (request == 35 && ShareService.running.value) {
+            ShareService.panelStatus.value = if (result == PackageManager.PERMISSION_GRANTED)
+                "권한 승인됨 · 화면 끄기를 다시 누르세요." else "Shizuku에서 DroidPort 권한을 허용하세요."
+        }
+    }
+
+    private fun requestPanelOff() {
+        if (panelAuthorized()) {
+            ShareService.blankPanel?.invoke()
+        } else runCatching {
+            check(Shizuku.pingBinder())
+            Shizuku.requestPermission(35)
+        }.onFailure { ShareService.panelStatus.value = "Shizuku를 실행하고 DroidPort 권한을 허용하세요." }
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(panelPermission)
+        super.onDestroy()
+    }
     private val capture = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == RESULT_OK && it.data != null) {
             startForegroundService(Intent(this, ShareService::class.java)
                 .putExtra("projection", it.data)
                 .putExtra("audio", sound)
                 .putExtra("controls", controls)
+                .putExtra("clipboard", clipboardEnabled && controls && auth)
                 .putExtra("wait", waitMinutes.toInt())
                 .putExtra("session", sessionMinutes.toInt())
                 .putExtra("keepDisplay", keepDisplay)
@@ -86,6 +109,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Shizuku.addRequestPermissionResultListener(panelPermission)
         waitMinutes = preferences.getInt("wait", 5).toString()
         sessionMinutes = preferences.getInt("session", 30).toString()
         keepDisplay = preferences.getBoolean("keepDisplay", true)
@@ -145,6 +169,13 @@ class MainActivity : ComponentActivity() {
                                 if (link != null && ShareService.status.value == link) {
                                     ShareQr(link, Modifier.align(Alignment.CenterHorizontally))
                                     CopyLink(link)
+                                    if (ShareService.blankPanel != null) {
+                                        Text("주소를 저장한 뒤 화면만 끄세요. 기기는 잠기지 않으며 로컬 터치도 가능합니다. 브라우저가 연결되거나 공유를 중지하면 화면이 켜집니다.")
+                                        OutlinedButton(onClick = { requestPanelOff() }) {
+                                            Text("기기 화면만 끄기 · Shizuku")
+                                        }
+                                        Text(ShareService.panelStatus.value, color = mint)
+                                    }
                                 }
                                 if (ShareService.fingerprint.value.isNotEmpty()) Text("인증서 SHA-256\n" + ShareService.fingerprint.value, fontSize = 12.sp)
                                 Text(ShareService.stage.value, color = mint)
@@ -179,6 +210,10 @@ class MainActivity : ComponentActivity() {
                         else Text("접근 가능한 Tailnet 기기가 비밀번호 없이 접속할 수 있습니다.", color = Color(0xFFFFCA83))
                         Option("기기 내부 소리", sound) { sound = it }
                         Option("원격 제어", controls) { controls = it }
+                        if (controls && auth) {
+                            Option("클립보드 공유", clipboardEnabled) { clipboardEnabled = it }
+                            Text("연결한 브라우저에서 복사한 글을 가져오거나 바꿀 수 있습니다. Android 13 이상에서는 입력란에 바로 입력할 수도 있습니다.", color = Color.LightGray, fontSize = 13.sp)
+                        } else if (controls) Text("클립보드 공유에는 비밀번호 보호가 필요합니다.")
                         if (controls && !ready) {
                             Text("터치와 버튼 조작을 위해 접근성에서 DroidPort를 켜세요.", color = Color.LightGray)
                             TextButton({ startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("접근성 설정 열기") }
@@ -203,6 +238,9 @@ class MainActivity : ComponentActivity() {
                             preferences.edit().putBoolean("keepDisplay", it).apply()
                         }
                         Text("앱을 보고 있을 때와 백그라운드에서 접속 대기·공유 중일 때 적용됩니다. 배터리 소모가 늘며 직접 잠그면 공유가 종료됩니다.", color = Color.LightGray, fontSize = 13.sp)
+                        if (Build.VERSION.SDK_INT >= 35) {
+                            Text("접속할 때 화면이 켜지게 하려면 비밀번호 보호, 원격 제어, 자동 화면 꺼짐 방지를 켜세요. 공유 시작 후 Shizuku로 기기 화면만 끌 수 있습니다.", color = mint)
+                        }
                     }
                     Button(onClick = {
                         if (running) stopService(Intent(this@MainActivity, ShareService::class.java)) else start()
