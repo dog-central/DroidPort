@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyProduct("DroidPort")]
-[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.1")]
 
 public sealed class Viewer : Form {
     readonly TextBox address = new TextBox();

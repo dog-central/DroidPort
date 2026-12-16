@@ -19,7 +19,9 @@ class WakeActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val elapsed = SystemClock.elapsedRealtime() - intent.getLongExtra("at", -10000L)
-        if (!RemoteWake.enabled.value || !ConnectionService.enabled.value || elapsed !in 0..3500L) {
+        val allowed = if (intent.getBooleanExtra("viewer", false)) RemoteWake.viewerActive
+            else RemoteWake.enabled.value && ConnectionService.enabled.value
+        if (!allowed || elapsed !in 0..3500L) {
             finish()
             return
         }
@@ -27,7 +29,7 @@ class WakeActivity : Activity() {
         setTurnScreenOn(true)
         setContentView(TextView(this).apply {
             gravity = Gravity.CENTER
-            text = "DroidPort · 인증된 기기에서 화면을 켰습니다."
+            text = "DroidPort · Tailnet 기기에서 화면을 켰습니다."
             postDelayed({ finish() }, 1500)
         })
     }
@@ -44,20 +46,27 @@ internal object RemoteWake {
         TailNode.setStandby(ConnectionService.enabled.value)
     }
 
-    // Called only after a password-protected sharing login or a valid session resume.
-    fun onLogin(context: Context) {
-        val current = gate ?: return
-        main.post { if (gate === current && ShareService.running.value) wake(context) {} }
+    // Scoped to the live Tailnet viewer, independent of standby wake credentials.
+    var viewerActive = false
+        private set
+
+    fun viewerChanged(context: Context, active: Boolean) {
+        if (active == viewerActive) return
+        viewerActive = active
+        if (active) wake(context, viewer = true) { status ->
+            if (viewerActive && status != "awake") ShareService.stage.value =
+                "화면 깨우기 실패 · 접근성 서비스와 백그라운드 실행 설정을 확인하세요."
+        }
     }
 
-    private fun wake(context: Context, result: (String) -> Unit) {
+    private fun wake(context: Context, viewer: Boolean = false, result: (String) -> Unit) {
         val power = context.getSystemService(PowerManager::class.java)
         if (power.isInteractive) return result("awake")
         val service = RemoteInput.instance ?: return result("accessibility")
         runCatching {
             service.startActivity(Intent(service, WakeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-                .putExtra("at", SystemClock.elapsedRealtime()))
+                .putExtra("viewer", viewer).putExtra("at", SystemClock.elapsedRealtime()))
         }.onFailure { return result("blocked") }
         main.postDelayed({ result(if (power.isInteractive) "awake" else "blocked") }, 2200)
     }

@@ -129,10 +129,6 @@ class MainActivity : ComponentActivity() {
                             window.decorView.hasWindowFocus()) showLauncher()
                     }
                 }
-                DisposableEffect(keepDisplay) {
-                    if (keepDisplay) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-                }
                 val ip by TailNode.ip
                 val standby by ConnectionService.enabled
                 var boot by remember { mutableStateOf(preferences.getBoolean("boot", false)) }
@@ -253,13 +249,13 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Text("각각 1~1440분 · 0은 무제한입니다. 세션은 인증 성공부터 계산합니다.", color = Color.LightGray, fontSize = 13.sp)
-                        Option("자동 화면 꺼짐 방지", keepDisplay) {
+                        Option("접속 중에만 화면 유지", keepDisplay) {
                             keepDisplay = it
                             preferences.edit().putBoolean("keepDisplay", it).apply()
                         }
-                        Text("앱을 보고 있을 때와 백그라운드에서 접속 대기·공유 중일 때 적용됩니다. 배터리 소모가 늘며 직접 잠그면 공유가 종료됩니다.", color = Color.LightGray, fontSize = 13.sp)
+                        Text("연결을 끊으면 기기의 화면 꺼짐 시간을 따릅니다. 공유가 유지되면 다시 연결할 때 재승인이 필요 없습니다. 자동으로 깨우려면 접근성 서비스를 켜세요. 비밀번호 보호를 끄면 접속 가능한 Tailnet 기기가 비밀번호 없이 화면을 깨우고 볼 수 있습니다. 기기가 잠겨 공유가 종료되면 다시 승인해야 합니다.", color = Color.LightGray, fontSize = 13.sp)
                         if (Build.VERSION.SDK_INT >= 35) {
-                            Text("접속할 때 화면이 켜지게 하려면 비밀번호 보호, 원격 제어, 자동 화면 꺼짐 방지를 켜세요. 공유 시작 후 Shizuku로 기기 화면만 끌 수 있습니다.", color = mint)
+                            Text("Shizuku로 기기 화면만 끄려면 비밀번호 보호와 원격 제어, 접속 중에만 화면 유지를 켜세요. 이 기능은 대기 중에도 기기를 잠그지 않습니다.", color = mint)
                         }
                     }
                     Button(onClick = {

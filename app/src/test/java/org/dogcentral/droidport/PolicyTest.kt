@@ -119,6 +119,45 @@ class PolicyTest {
         assertFalse(gate.checkIn(ip, auth))
         assertFalse(gate.active())
     }
+    @Test fun disconnectReleasesViewerButPreservesApprovalAndDeadline() {
+        val gate = Gate("pw", Limits(1, 3)) { now }
+        assertFalse(gate.viewing())
+        val auth = "Bearer " + gate.login(ip, "pw")
+        assertTrue(gate.viewing())
+        assertFalse(gate.disconnect(ip, "wrong"))
+        now = 20000
+        assertTrue(gate.disconnect(ip, auth))
+        assertFalse(gate.viewing())
+        assertTrue(gate.active())
+        assertEquals(60000L, gate.remainingMs())
+        assertFalse(gate.checkIn(ip, auth))
+        assertFalse(gate.checkIn("100.64.1.3", auth, resume = true))
+        now += 30000
+        assertTrue(gate.checkIn(ip, auth, resume = true))
+        assertTrue(gate.viewing())
+        assertEquals(130000L, gate.remainingMs())
+        assertTrue(gate.disconnect(ip, auth))
+        now += 60000
+        assertFalse(gate.checkIn(ip, auth, resume = true))
+        assertNull(gate.login(ip, "pw"))
+    }
+    @Test fun newTabRequiresPasswordAndRotatesTokenWithoutExtendingSession() {
+        val gate = Gate("pw", Limits(1, 2)) { now }
+        val old = "Bearer " + gate.login(ip, "pw")
+        now = 14999
+        assertNull(gate.login(ip, "pw"))
+        now++
+        assertNull(gate.login(ip, "wrong"))
+        val next = checkNotNull(gate.login(ip, "pw"))
+        assertFalse(gate.checkIn(ip, old, resume = true))
+        assertTrue(gate.checkIn(ip, "Bearer $next"))
+        assertEquals(105000L, gate.remainingMs())
+        val open = Gate("") { now }
+        val auth = "Bearer " + open.login(ip, "")
+        assertTrue(open.disconnect(ip, auth))
+        assertNull(open.login(ip, ""))
+        assertTrue(open.checkIn(ip, auth, resume = true))
+    }
     @Test fun callbackOnlyCandidate() {
         val sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
         val candidate = "candidate:1 1 udp 100 192.168.1.2 9876 typ host"

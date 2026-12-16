@@ -57,6 +57,7 @@ class ConnectionTest {
         try {
             repeat(2) { round ->
                 if (round > 0) server.resetPeer()
+                assertFalse(server.viewerConnected)
                 val client = checkNotNull(factory.createPeerConnection(config, observer))
                 client.setAudioPlayout(false)
                 val incoming = client.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
@@ -105,6 +106,7 @@ class ConnectionTest {
                     assertFalse("Unexpected stop during ICE", stopped.get())
                     assertEquals(DataChannel.State.OPEN, dc.state())
                     assertEquals(true, ready.poll(5, TimeUnit.SECONDS))
+                    assertTrue(server.viewerConnected)
                     val payload = "한글📋".repeat(500)
                     dc.send(DataChannel.Buffer(ByteBuffer.wrap(payload.toByteArray()), false))
                     assertEquals(payload, received.poll(5, TimeUnit.SECONDS))
@@ -146,6 +148,12 @@ class ConnectionTest {
                         track.removeSink(sink)
                     }
                     assertFalse(stopped.get())
+                    dc.close()
+                    for (i in 0..50) {
+                        if (!server.viewerConnected) break
+                        Thread.sleep(100)
+                    }
+                    assertFalse("Closed channel still holds the display", server.viewerConnected)
                 } finally {
                     socket.close()
                     dc.dispose()

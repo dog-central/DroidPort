@@ -85,6 +85,21 @@ test('returning to the same tab reuses authentication, not the old peer', async 
     assert.equal(peers.length, i+2);
     assert.ok(elements.screen.srcObject);
   }
-  elements.exit.onclick();
-  assert.deepEqual(requests, ['/auth','/login','/offer','/resume','/resume','/end']);
+  await elements.disconnect.onclick();
+  assert.ok(peers[2].closed);
+  assert.equal(elements.screen.srcObject, null);
+  assert.equal(elements.join.textContent, '다시 연결');
+  assert.equal(elements.join.disabled, false);
+  assert.equal(elements.stopSharing.hidden, false);
+  events.pagehide();
+  events.pageshow();
+  events.online();
+  assert.equal(peers.length,3);
+  await elements.connect.onsubmit({preventDefault(){}});
+  assert.equal(peers.length,4);
+  assert.equal(elements.viewer.hidden,false);
+  assert.deepEqual(requests, ['/auth','/login','/offer','/resume','/resume','/disconnect','/resume']);
+  await elements.disconnect.onclick();
+  elements.stopSharing.onclick();
+  assert.deepEqual(requests.slice(-2), ['/disconnect','/end']);
 });

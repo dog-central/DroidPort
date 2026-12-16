@@ -98,12 +98,15 @@ class Gate(private val password: String, private val limits: Limits = Limits(), 
     private fun deadline(minutes: Int) = if (minutes == 0) Long.MAX_VALUE else clock() + minutes * 60_000L
     private var expiry = deadline(limits.waitMinutes)
     private var lastSeen = 0L
+    private var paused = false
     private var failures = 0
     private var nextTry = 0L
 
     @Synchronized fun login(ip: String, input: String): String? {
         val now = clock()
-        if (!tailAddress(ip) || now < nextTry || now >= expiry || token.isNotEmpty()) return null
+        if (!tailAddress(ip) || now < nextTry || remainingMs() == 0L) return null
+        // A closed tab loses its bearer token. Only a password can reclaim an idle session.
+        if (token.isNotEmpty() && (!waiting() || password.isEmpty())) return null
         if (password.isNotEmpty() && !MessageDigest.isEqual(password.toByteArray(), input.toByteArray())) {
             if (++failures >= 5) {
                 nextTry = now + 30_000
@@ -114,20 +117,29 @@ class Gate(private val password: String, private val limits: Limits = Limits(), 
         failures = 0
         remote = ip
         lastSeen = now
-        expiry = deadline(limits.sessionMinutes)
+        paused = false
+        if (token.isEmpty()) expiry = deadline(limits.sessionMinutes)
         token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
         return token
     }
 
     // Allow three missed 5s checks before starting the return window.
-    @Synchronized fun waiting() = token.isNotEmpty() && clock() - lastSeen >= 15_000L
+    @Synchronized fun waiting() = token.isNotEmpty() && (paused || clock() - lastSeen >= 15_000L)
+    @Synchronized fun viewing() = active() && !waiting()
+    @Synchronized fun disconnect(ip: String, auth: String?): Boolean {
+        if (!allows(ip, auth) || paused) return false
+        paused = true
+        lastSeen = clock()
+        return true
+    }
     @Synchronized fun remainingMs(): Long {
         val limit = if (waiting() && limits.waitMinutes != 0)
-            minOf(expiry, lastSeen + 15_000L + limits.waitMinutes * 60_000L) else expiry
+            minOf(expiry, lastSeen + (if (paused) 0L else 15_000L) + limits.waitMinutes * 60_000L) else expiry
         return if (limit == Long.MAX_VALUE) limit else (limit - clock()).coerceAtLeast(0L)
     }
-    @Synchronized fun checkIn(ip: String, auth: String?): Boolean {
-        if (!allows(ip, auth)) return false
+    @Synchronized fun checkIn(ip: String, auth: String?, resume: Boolean = false): Boolean {
+        if (!allows(ip, auth) || (paused && !resume)) return false
+        paused = false
         lastSeen = clock()
         return true
     }

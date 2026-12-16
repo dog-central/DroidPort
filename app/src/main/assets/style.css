@@ -27,6 +27,7 @@ nav,#notice{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-in
 #menu button{padding-inline:7px}
 #hint{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:92%;padding:10px 16px;border-radius:18px;background:#12212bee;color:white;text-align:center;pointer-events:none}
 #exit{color:#ffaba6}
+#stopSharing{color:#ffaba6;background:transparent;border-color:#85595b}
 @media(max-height:450px){#toolbar{gap:0}#toolbar button{min-height:32px;height:13vh}}
 #clipDialog{width:min(92vw,390px);max-height:88dvh;overflow:auto;background:#12212b;color:inherit;border:1px solid #334853;border-radius:22px;padding:18px}
 #clipDialog::backdrop{background:#0009}

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const video = $('screen');
 let pc, channel, token, timer, start;
-let suspended = false, reconnectTimer;
+let suspended = false, reconnectTimer, paused = false, needsPassword = true;
 let watchdog, failures = 0, retryAt = 0, recoveryStarted = 0, retries = 0, checking = false;
 
 async function post(path, body = '', keepalive = false) {
@@ -24,23 +24,54 @@ async function post(path, body = '', keepalive = false) {
     if (standby?.ok) location.reload();
     throw new Error('공유가 종료되었습니다. 대기 페이지를 다시 여세요.');
   }
-  if (res.status === 403 && token) throw new Error('세션이 만료되었습니다. Android에서 공유를 다시 시작하세요.');
+  if (res.status === 403 && token) throw Object.assign(new Error('세션이 만료되었습니다. 다시 로그인하세요.'), {expired:true});
   if (res.status === 409 || res.status === 503) throw Object.assign(new Error('연결 준비 중'), {retryable:true});
   if (!res.ok) throw new Error(res.status === 403 ?
     '비밀번호, 기존 접속 또는 로그인 시도 제한을 확인하세요.' : await res.text());
   return res.text();
 }
 
-function end(message) {
+function end(message, stop = false) {
   showMenu();
   setSidebar(true);
   suspended = false;
   dropPeer();
-  if (token) post('/end', '', true).catch(() => {});
+  if (stop && token) post('/end', '', true).catch(() => {});
+  paused = false;
+  $('stopSharing').hidden = true;
+  $('password').hidden = !needsPassword;
+  $('join').textContent = '연결하기';
+  $('join').disabled = stop;
   token = null;
   $('viewer').hidden = true;
   $('connect').hidden = false;
   $('message').textContent = message;
+}
+
+async function disconnect(message = '연결을 끊었습니다. 공유가 유지되는 동안 다시 연결할 수 있습니다.') {
+  if (!token || paused) return;
+  paused = true;
+  suspended = false;
+  dropPeer();
+  showMenu();
+  $('viewer').hidden = true;
+  $('connect').hidden = false;
+  $('password').hidden = true;
+  $('stopSharing').hidden = false;
+  $('join').textContent = '다시 연결';
+  $('join').disabled = true;
+  $('message').textContent = '연결을 끊는 중…';
+  const current = token;
+  try {
+    await post('/disconnect', '', true);
+  } catch (error) {
+    if (current !== token) return;
+    if (error.expired) return end(error.message);
+    message = '연결을 닫았습니다. 네트워크가 복구되면 다시 연결하세요.';
+  }
+  if (current !== token) return;
+  $('message').textContent = message;
+  $('join').disabled = false;
 }
 
 async function inspect(force = false) {
@@ -57,7 +88,7 @@ async function inspect(force = false) {
     }
     const now = performance.now();
     recoveryStarted ||= now;
-    if (now - recoveryStarted >= 120000) return end('연결 복구 시간이 초과되었습니다.');
+    if (now - recoveryStarted >= 120000) return disconnect('연결 복구 시간이 초과되었습니다. 다시 연결하세요.');
     failures++;
     if (failures < 2) return;
     $('notice').textContent = '연결 복구 대기 중…';
@@ -81,7 +112,8 @@ fetch('/auth').then(r => {
   if (!r.ok) throw new Error();
   return r.text();
 }).then(value => {
-  $('password').hidden = value === 'false';
+  needsPassword = value !== 'false';
+  $('password').hidden = !needsPassword;
   $('join').disabled = false;
   $('message').textContent = '';
 }).catch(() => $('message').textContent = 'Tailnet 연결을 확인하세요.');
@@ -91,12 +123,15 @@ $('connect').onsubmit = async event => {
   $('join').disabled = true;
   $('message').textContent = '화면 연결 중…';
   try {
-    token = await post('/login', $('password').value);
+    const returning = paused && !!token;
+    if (!returning) token = await post('/login', $('password').value);
+    paused = false;
+    $('stopSharing').hidden = true;
     $('password').value = '';
     if (document.hidden) suspend();
-    else await openPeer(false);
+    else await openPeer(returning);
   } catch (error) {
-    $('join').disabled = Boolean(token);
+    if (token && !error.expired) return disconnect(error.message);
     end(error.message);
   }
 };
@@ -119,7 +154,7 @@ function dropPeer() {
 }
 
 function suspend() {
-  if (!token || suspended) return;
+  if (!token || suspended || paused) return;
   suspended = true;
   dropPeer();
   $('notice').textContent = '복귀 대기 중…';
@@ -129,7 +164,7 @@ function resume() {
   if (!suspended || document.hidden || !token) return;
   suspended = false;
   $('notice').textContent = '화면 다시 연결 중…';
-  openPeer(true).catch(error => end(error.message));
+  openPeer(true).catch(error => error.expired ? end(error.message) : disconnect(error.message));
 }
 
 async function openPeer(resuming) {
@@ -175,7 +210,7 @@ async function openPeer(resuming) {
     if (pc !== current) return;
     const sdp = await post(resuming ? '/resume' : '/offer', current.localDescription.sdp);
     if (pc !== current) return;
-    timer = setTimeout(() => end('Tailnet 미디어 연결 시간이 초과되었습니다.'), 120000);
+    timer = setTimeout(() => disconnect('Tailnet 미디어 연결 시간이 초과되었습니다.'), 120000);
     await pc.setRemoteDescription({type:'answer', sdp});
     if (pc === current) watchdog = setInterval(inspect, 5000);
   } catch (error) {
@@ -230,7 +265,8 @@ $('sound').onclick = async () => {
   $('sound').textContent = video.muted ? '소리 켜기' : '음소거';
   $('notice').textContent = video.srcObject.getAudioTracks().length ? '' : '폰에서 내부 소리를 켜세요.';
 };
-$('exit').onclick = () => end('공유를 종료했습니다.');
+$('disconnect').onclick = () => disconnect();
+$('stopSharing').onclick = $('exit').onclick = () => end('공유를 종료했습니다.', true);
 
 
 function position(e) {

@@ -69,6 +69,8 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
     private val track = audioSource?.let { factory.createAudioTrack("playback", it) }
     @Volatile private var ice = CompletableFuture<Unit>()
     @Volatile private var connected = false
+    @Volatile private var channelOpen = false
+    val viewerConnected get() = connected && channelOpen && !closed
     private val firstConnection = java.util.concurrent.atomic.AtomicBoolean(true)
     @Volatile private var audioError = false
     private val audioWatch = Watchdog()
@@ -98,6 +100,7 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
         channel?.unregisterObserver()
         channel?.dispose()
         channel = null
+        channelOpen = false
         peer?.dispose()
         peer = null
         connected = false
@@ -229,7 +232,9 @@ class Stream(context: Context, permission: Intent, private val sound: Boolean,
         channel = dc
         val notified = java.util.concurrent.atomic.AtomicBoolean()
         fun checkReady() {
-            if (dc.state() == DataChannel.State.OPEN && notified.compareAndSet(false, true))
+            if (!current(dc)) return
+            channelOpen = dc.state() == DataChannel.State.OPEN
+            if (channelOpen && notified.compareAndSet(false, true))
                 main.post { if (current(dc)) onReady() }
         }
         dc.registerObserver(object : DataChannel.Observer {

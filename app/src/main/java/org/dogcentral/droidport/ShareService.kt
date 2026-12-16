@@ -30,6 +30,7 @@ class ShareService : Service() {
     private val clipboard = ClipboardBridge()
     private var controls = false
     private var keepDisplay = false
+    private var passwordProtected = false
     private var panel: PanelController? = null
     private val displayLock by lazy { SharingDisplay(getSystemService(PowerManager::class.java)) }
     private var resourcesHeld: SessionResources? = null
@@ -73,14 +74,13 @@ class ShareService : Service() {
         stage.value = "브라우저 접속 대기 중"
         status.value = "보안 연결 준비 중…"
         controls = intent.getBooleanExtra("controls", false)
-        val allowClipboard = controls && intent.getBooleanExtra("clipboard", false) &&
-            intent.getStringExtra("password").orEmpty().trim().length >= 10
+        passwordProtected = intent.getStringExtra("password").orEmpty().trim().length >= 10
+        val allowClipboard = controls && intent.getBooleanExtra("clipboard", false) && passwordProtected
         if (allowClipboard) clipboard.enableInput(RemoteInput.instance)
         keepDisplay = intent.getBooleanExtra("keepDisplay", true)
         val limits = Limits(intent.getIntExtra("wait", 5), intent.getIntExtra("session", 30))
         val initial = if (limits.waitMinutes == 0) 600_000L else limits.waitMinutes * 60_000L
         resourcesHeld = SessionResources(applicationContext).also { it.hold(false, initial) }
-        if (keepDisplay) displayLock.hold(false, initial)
         address = TailNode.ip.value.orEmpty()
         val permission = intent.getParcelableExtra<Intent>("projection")
         if (address.isEmpty() || permission == null) {
@@ -97,7 +97,7 @@ class ShareService : Service() {
                 PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
                 val media = Stream(app, permission, intent.getBooleanExtra("audio", false), ::end, ::onViewerReady) { text, dc ->
                     main.post {
-                        fun active() = !stopped && portal?.gate?.active() == true &&
+                        fun active() = !stopped && portal?.gate?.viewing() == true &&
                             TailNode.ip.value == address && stream?.current(dc) == true
                         if (!active()) return@post
                         val cmd = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return@post
@@ -139,7 +139,7 @@ class ShareService : Service() {
     }
 
     private fun onViewerReady() {
-        if (stopped || portal?.gate?.active() != true || TailNode.ip.value != address) return
+        if (stopped || portal?.gate?.viewing() != true || TailNode.ip.value != address) return
         if (panel?.closed == false) {
             panelStatus.value = "브라우저 연결됨 · 화면 켜기 요청"
             panel?.close()
@@ -148,7 +148,11 @@ class ShareService : Service() {
 
     private fun turnPanelOff() {
         if (stopped || panel?.closed == false) return
-        if (!displayLock.held || RemoteInput.instance == null) {
+        if (stream?.viewerConnected == true) {
+            panelStatus.value = "브라우저 연결을 끊은 후 사용하세요."
+            return
+        }
+        if (!keepDisplay || RemoteInput.instance == null) {
             panelStatus.value = "화면 유지 및 접근성 서비스 상태를 확인하세요."
             return
         }
@@ -157,6 +161,8 @@ class ShareService : Service() {
             if (!stopped) panelStatus.value = message
         }
         panel = controller
+        // Manual panel blanking keeps the logical display awake until a viewer returns.
+        displayLock.hold(true, minOf(portal?.gate?.remainingMs() ?: 0L, 600_000L))
         controller.start()
     }
 
@@ -178,13 +184,15 @@ class ShareService : Service() {
             return
         }
         val active = gate.active()
+        val viewing = gate.viewing() && current == address && stream?.viewerConnected == true
         val bounded = minOf(remaining, 600_000L)
         resourcesHeld?.hold(active, bounded)
         val seconds = remaining / 1000 + if (remaining % 1000 > 0) 1 else 0
         countdown.value = (if (!active) "접속 대기" else if (gate.waiting()) "복귀 대기" else "세션") +
             if (remaining == Long.MAX_VALUE) " · 무제한" else " · %02d:%02d 남음".format(seconds / 60, seconds % 60)
-        if (keepDisplay) displayLock.hold(active, bounded)
-        if (active && now - lastMediaCheck >= 5000) {
+        if (keepDisplay) displayLock.hold(viewing || panel?.closed == false, bounded)
+        RemoteWake.viewerChanged(applicationContext, viewing && (keepDisplay || (passwordProtected && RemoteWake.enabled.value)))
+        if (viewing && now - lastMediaCheck >= 5000) {
             lastMediaCheck = now
             worker.execute { if (!stopped) stream?.inspectMedia() }
         }
@@ -195,6 +203,7 @@ class ShareService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        RemoteWake.viewerChanged(applicationContext, false)
         clipboard.close()
         blankPanel = null
         panel?.close()
@@ -256,24 +265,26 @@ class SessionResources(context: android.content.Context) : AutoCloseable {
     }
 }
 
-// Only a foreground sharing service holds this lock. Never wake a locked device.
+// Releasing the lock restarts the normal inactivity timer. Never force sleep on disconnect.
 @Suppress("DEPRECATION")
 class SharingDisplay(power: PowerManager) : AutoCloseable {
-    private val lock = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "DroidPort:Sharing")
-        .apply { setReferenceCounted(false) }
-    private var session: Boolean? = null
+    private val lock = power.newWakeLock(
+        PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE, "DroidPort:Sharing"
+    ).apply { setReferenceCounted(false) }
     val held get() = lock.isHeld
+    private var renewAt = 0L
 
     fun hold(active: Boolean, remainingMs: Long) {
-        if (remainingMs <= 0) return close()
-        if (active != session || !held) {
+        if (!active || remainingMs <= 0) return close()
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!held || now >= renewAt) {
             lock.acquire(remainingMs)
-            session = active
+            renewAt = now + (remainingMs - 30_000L).coerceAtLeast(1000L)
         }
     }
 
     override fun close() {
         if (held) lock.release()
-        session = null
+        renewAt = 0L
     }
 }

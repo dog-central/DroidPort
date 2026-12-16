@@ -55,16 +55,51 @@ class PortalTest {
         }
     }
 
-    @Test fun displayTimeoutChangesFromWaitingToSession() {
+    @Test fun onlyConnectedViewerHoldsDisplay() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         SharingDisplay(context.getSystemService(android.os.PowerManager::class.java)).use { display ->
             display.hold(false, 500)
-            assertTrue(display.held)
+            assertFalse(display.held)
             display.hold(true, 5000)
             Thread.sleep(750)
             assertTrue(display.held)
+            display.hold(false, 5000)
+            assertFalse(display.held)
+            display.hold(true, 5000)
+            assertTrue(display.held)
             display.close()
             assertFalse(display.held)
+        }
+    }
+
+    @Test fun disconnectAndReconnectKeepTheSameCaptureSession() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ip = "100.64.1.2"
+        val previous = TailNode.ip.value
+        var resets = 0
+        var stops = 0
+        val portal = Portal(context, ip, "test-password", {
+            "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=candidate:1 1 udp 123 ${TailNode.localIp} 1234 typ host\r\n"
+        }, { stops++ }, resetPeer = { resets++ })
+        fun request(path: String, token: String = "") = portal.serve(JSONObject()
+            .put("remote", "100.64.1.3").put("id", 1).put("method", "POST")
+            .put("path", path).put("auth", "Bearer $token").put("body", "test-password"))
+        try {
+            TailNode.ip.value = ip
+            val token = request("/login").getString("body")
+            assertEquals(403, request("/disconnect", "wrong").getInt("status"))
+            assertEquals(0, resets)
+            assertEquals(200, request("/disconnect", token).getInt("status"))
+            assertEquals(1, resets)
+            assertEquals(403, request("/health", token).getInt("status"))
+            assertTrue(portal.gate.waiting())
+            assertEquals(200, request("/resume", token).getInt("status"))
+            assertTrue(portal.gate.viewing())
+            assertEquals(0, stops)
+            assertEquals(200, request("/end", token).getInt("status"))
+            assertEquals(1, stops)
+        } finally {
+            TailNode.ip.value = previous
         }
     }
 

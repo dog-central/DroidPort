@@ -10,7 +10,7 @@ class Portal(
     limits: Limits = Limits(), private val register: (Int) -> Boolean = { false },
     private val resetPeer: () -> Unit = {}
 ) {
-    fun registerRelay(port: Int) = gate.active() && TailNode.ip.value == ip && register(port)
+    fun registerRelay(port: Int) = gate.viewing() && TailNode.ip.value == ip && register(port)
     val address get() = ip
     val gate = Gate(password, limits, SystemClock::elapsedRealtime)
     private val auth = password.isNotEmpty()
@@ -41,20 +41,24 @@ class Portal(
         val body = request.getString("body")
         if (path == "/login") {
             val token = gate.login(remote, body) ?: return reply(403)
-            if (auth) RemoteWake.onLogin(context)
+            if (loggedIn) resetPeer()
             loggedIn = true
             ShareService.stage.value = "인증 완료 · 영상 연결 중"
             android.os.Handler(android.os.Looper.getMainLooper()).post { Supervisor.refresh() }
             return reply(200, token)
         }
-        if (!gate.checkIn(remote, request.optString("auth"))) return reply(403)
+        val credential = request.optString("auth")
+        if (path == "/disconnect") {
+            if (!gate.disconnect(remote, credential)) return reply(403)
+            resetPeer()
+            ShareService.stage.value = "연결 끊김 · 다시 연결 대기 중"
+            return reply(200)
+        }
+        if (!gate.checkIn(remote, credential, resume = path == "/resume" || path == "/end")) return reply(403)
         return when (path) {
             "/health" -> reply(200, "ok")
             "/offer", "/resume" -> runCatching {
-                if (path == "/resume") {
-                    if (auth) RemoteWake.onLogin(context)
-                    resetPeer()
-                }
+                if (path == "/resume") resetPeer()
                 val (sdp, target) = bridgeSdp(answer(body), TailNode.localIp, ip)
                 reply(200, sdp).put("target", target).put("peer", remote)
             }.getOrElse {
